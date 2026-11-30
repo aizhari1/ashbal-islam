@@ -30,7 +30,7 @@ function monthBounds(key?: string) {
 export default async function PayrollPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string }>
+  searchParams: Promise<{ month?: string; q?: string; pay?: string }>
 }) {
   try {
     const sp = await searchParams
@@ -48,7 +48,6 @@ export default async function PayrollPage({
       .eq('is_active', true)
       .order('name')
 
-    // نفس مصدر حساب الراتب في الشهري/المعلم: سعر المعلم (teacher_session_rate) مش سعر ولي الأمر
     const attendance = await fetchPresentAttendance(supabase, {
       start: monthStart,
       end: monthEnd,
@@ -99,7 +98,9 @@ export default async function PayrollPage({
       else if (d?.teacher_name) settledByName[d.teacher_name] = (settledByName[d.teacher_name] || 0) + amt
     }
 
-    const rows = (teachers ?? [])
+    const qText = String(sp.q || '').trim().toLowerCase()
+    const payFilter = ['paid', 'unpaid', 'partial'].includes(String(sp.pay)) ? String(sp.pay) : ''
+    const allRows = (teachers ?? [])
       .map((t) => {
         const agg = byTeacher[t.id] || { sessions: 0, salary: 0, rates: {} }
         const defaultRate = teacherDefaultRate[t.id] ?? DEFAULT_SESSION_RATE
@@ -120,14 +121,19 @@ export default async function PayrollPage({
           salary: agg.salary,
           settled,
           remaining,
+          payState: (agg.salary <= 0 ? 'none' : remaining <= 0.5 ? 'paid' : settled > 0 ? 'partial' : 'unpaid') as 'none' | 'paid' | 'partial' | 'unpaid',
         }
       })
       .sort((a, b) => b.salary - a.salary)
+    const rows = allRows.filter((r) =>
+      (!qText || r.name.toLowerCase().includes(qText) || String(r.code || '').toLowerCase().includes(qText)) &&
+      (!payFilter || r.payState === payFilter)
+    )
 
-    const totalSalary = rows.reduce((s, r) => s + r.salary, 0)
-    const totalSessions = rows.reduce((s, r) => s + r.sessions, 0)
-    const totalSettled = rows.reduce((s, r) => s + r.settled, 0)
-    const totalRemaining = rows.reduce((s, r) => s + r.remaining, 0)
+    const totalSalary = allRows.reduce((s, r) => s + r.salary, 0)
+    const totalSessions = allRows.reduce((s, r) => s + r.sessions, 0)
+    const totalSettled = allRows.reduce((s, r) => s + r.settled, 0)
+    const totalRemaining = allRows.reduce((s, r) => s + r.remaining, 0)
 
     const prevKey =
       key === 'all'
@@ -165,10 +171,10 @@ export default async function PayrollPage({
         </div>
 
         <div className="flex items-center justify-between gap-2 text-[12px] font-bold">
-          <Link href={`/admin/payroll?month=${prevKey}`} style={{ color: '#176b52' }}>
+          <Link href={`/admin/payroll?month=${prevKey}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ''}${payFilter ? `&pay=${payFilter}` : ''}`} style={{ color: '#176b52' }}>
             ← السابق
           </Link>
-          <Link href={`/admin/payroll?month=${nextKey}`} style={{ color: '#176b52' }}>
+          <Link href={`/admin/payroll?month=${nextKey}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ''}${payFilter ? `&pay=${payFilter}` : ''}`} style={{ color: '#176b52' }}>
             التالي →
           </Link>
         </div>
@@ -192,6 +198,31 @@ export default async function PayrollPage({
           </div>
         </div>
 
+        <form method="get" className="space-y-2">
+          <input type="hidden" name="month" value={key} />
+          <input
+            name="q"
+            defaultValue={sp.q || ''}
+            placeholder="ابحث باسم المعلم أو كوده"
+            className="w-full rounded-xl border px-3 py-2.5 text-[13px] bg-white"
+            style={{ borderColor: '#cde8dc' }}
+          />
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {([['', 'الكل'], ['paid', 'قبض'], ['partial', 'قبض جزء'], ['unpaid', 'لم يقبض']] as const).map(([v, l]) => (
+              <button
+                key={v || 'all'}
+                type="submit"
+                name="pay"
+                value={v}
+                className="px-3 py-1.5 rounded-full text-[12px] font-bold whitespace-nowrap"
+                style={payFilter === v ? { background: '#176b52', color: '#fff' } : { background: '#fff', color: '#3f4944', border: '1px solid #e5efe8' }}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+        </form>
+
         <div className="space-y-2">
           {rows.map((r) => (
             <div key={r.id} className="rounded-2xl bg-white p-3 shadow-sm space-y-2">
@@ -209,6 +240,20 @@ export default async function PayrollPage({
                   <p className="font-bold text-[15px]" style={{ color: '#176b52' }}>
                     {Math.round(r.salary).toLocaleString('en-US')} ج
                   </p>
+                  {r.payState !== 'none' && (
+                    <span
+                      className="inline-block text-[10px] font-bold rounded-full px-2 py-0.5 mb-0.5"
+                      style={
+                        r.payState === 'paid'
+                          ? { background: '#e8f7f0', color: '#176b52' }
+                          : r.payState === 'partial'
+                            ? { background: '#fff4d6', color: '#755b1b' }
+                            : { background: '#ffdad6', color: '#93000a' }
+                      }
+                    >
+                      {r.payState === 'paid' ? 'تم القبض ✓' : r.payState === 'partial' ? 'قبض جزء' : 'لم يقبض'}
+                    </span>
+                  )}
                   {r.settled > 0 && (
                     <p className="text-[10px]" style={{ color: '#6f7974' }}>
                       صُرف {Math.round(r.settled).toLocaleString('en-US')} · متبقي{' '}
