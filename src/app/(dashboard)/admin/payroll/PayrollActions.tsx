@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useTransition, useState } from 'react'
-import { setTeacherSessionRate, setTeacherAcademyRate, recordTeacherSettlement } from '@/app/actions/users'
+import { recordTeacherSettlement } from '@/app/actions/users'
 import { useRouter } from 'next/navigation'
 
 function monthOptions(preferred?: string) {
@@ -28,17 +28,15 @@ function monthOptions(preferred?: string) {
 export function PayrollActions({
   teacherId,
   teacherName,
-  sessionRate = 25,
-  academyRate = 0,
   remaining,
   month,
 }: {
   teacherId: string
   teacherName: string
-  sessionRate?: number
-  academyRate?: number
   remaining: number
   month?: string
+  sessionRate?: number
+  academyRate?: number
 }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -47,35 +45,6 @@ export function PayrollActions({
   const [amount, setAmount] = useState(String(remaining || ''))
   const options = useMemo(() => monthOptions(month), [month])
   const [settleMonth, setSettleMonth] = useState(month || options[0]?.value || '')
-
-  function saveRate(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const formData = new FormData(e.currentTarget)
-    formData.set('teacher_id', teacherId)
-    formData.set('teacher_name', teacherName)
-    startTransition(async () => {
-      const r = await setTeacherSessionRate(formData)
-      if (r?.error) setMsg(r.error)
-      else {
-        setMsg('تم تحديث سعر الحصة ✓')
-        router.refresh()
-      }
-    })
-  }
-
-  function saveAcademy(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const formData = new FormData(e.currentTarget)
-    formData.set('teacher_id', teacherId)
-    startTransition(async () => {
-      const r = await setTeacherAcademyRate(formData)
-      if (r?.error) setMsg(r.error)
-      else {
-        setMsg('تم تحديث نسبة الأكاديمية ✓')
-        router.refresh()
-      }
-    })
-  }
 
   function settle(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -107,24 +76,6 @@ export function PayrollActions({
       </button>
       {open && (
         <div className="mt-2 space-y-3 rounded-xl p-3" style={{ background: '#f4faf7', border: '1px solid #cde8dc' }}>
-          <form onSubmit={saveRate} className="flex gap-2 items-end">
-            <div className="flex-1">
-              <label className="text-[11px] font-bold block mb-1">سعر الحصة الافتراضي</label>
-              <input name="session_rate" type="number" defaultValue={sessionRate} className="input" required />
-            </div>
-            <button type="submit" disabled={isPending} className="btn-primary px-3 py-2 text-[12px]">
-              حفظ
-            </button>
-          </form>
-          <form onSubmit={saveAcademy} className="flex gap-2 items-end">
-            <div className="flex-1">
-              <label className="text-[11px] font-bold block mb-1">نسبة الأكاديمية %</label>
-              <input name="rate_percent" type="number" defaultValue={academyRate} className="input" required />
-            </div>
-            <button type="submit" disabled={isPending} className="btn-primary px-3 py-2 text-[12px]">
-              حفظ
-            </button>
-          </form>
           <form onSubmit={settle} className="space-y-2">
             <label className="text-[11px] font-bold block">
               صرف للمعلم (المتبقي {remaining.toLocaleString('en-US')} ج)
