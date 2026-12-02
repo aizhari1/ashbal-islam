@@ -17,14 +17,13 @@ export function PaySupervisorForm({
 }) {
   const router = useRouter()
   const [name, setName] = useState(supervisors[0] || '')
-  const [price, setPrice] = useState('')
+  const [amountStr, setAmountStr] = useState('')
   const [note, setNote] = useState('')
   const [msg, setMsg] = useState('')
   const [isPending, startTransition] = useTransition()
 
+  const amount = Math.max(0, Number(amountStr) || 0)
   const nStudents = Math.max(0, paidStudentsCount)
-  const priceNum = Math.max(0, Number(price) || 0)
-  const amount = Math.round(nStudents * priceNum * 100) / 100
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -32,12 +31,8 @@ export function PaySupervisorForm({
       setMsg('اختار اسم المشرف')
       return
     }
-    if (nStudents <= 0) {
-      setMsg('مفيش طلاب دفعوا في الشهر ده')
-      return
-    }
-    if (priceNum <= 0) {
-      setMsg('أدخل السعر لكل طالب')
+    if (amount <= 0) {
+      setMsg('أدخل مبلغ الأجر')
       return
     }
     startTransition(async () => {
@@ -51,8 +46,8 @@ export function PaySupervisorForm({
         note,
         month,
         students: nStudents,
-        price_per_student: priceNum,
         from_paid_students: true,
+        manual_amount: true,
       }
       const { error } = await supabase.from('activity_log').insert({
         actor_id: user?.id,
@@ -67,17 +62,16 @@ export function PaySupervisorForm({
         details: {
           amount,
           category: 'رواتب إشراف',
-          description: `راتب إشراف ${name} · ${nStudents} طالب دافع × ${priceNum} ج · شهر ${month}${note ? ' — ' + note : ''}`,
+          description: `راتب إشراف ${name} · ${amount} ج · شهر ${month}${nStudents ? ` · طلاب دفعوا: ${nStudents}` : ''}${note ? ' — ' + note : ''}`,
           month,
           supervisor_name: name,
           students: nStudents,
-          price_per_student: priceNum,
         },
       })
       if (error) setMsg(error.message)
       else {
         setMsg(`تم تسجيل قبض ${name}: ${amount.toLocaleString('en-US')} ج ✓`)
-        setPrice('')
+        setAmountStr('')
         setNote('')
         router.refresh()
       }
@@ -88,7 +82,7 @@ export function PaySupervisorForm({
     <form onSubmit={submit} className="bg-white rounded-2xl p-4 shadow-sm space-y-2">
       <h3 className="font-bold text-[14px]">تسجيل قبض لمشرف</h3>
       <p className="text-[12px]" style={{ color: '#6f7974' }}>
-        العدد من الطلاب اللي دفعوا في {monthLabel || month} — مش يدوي.
+        الأجر تكتبه يدوي. عدد الطلاب اللي دفعوا في {monthLabel || month} للمرجعية فقط.
       </p>
       <div>
         <label className="text-[11px] font-bold block mb-1">اسم المشرف</label>
@@ -109,28 +103,25 @@ export function PaySupervisorForm({
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-xl px-3 py-2.5" style={{ background: '#eefdf6', border: '1px solid #cde8dc' }}>
           <p className="text-[11px] font-bold" style={{ color: '#6f7974' }}>
-            طلاب دفعوا
+            طلاب دفعوا (مرجع)
           </p>
           <p className="text-[18px] font-bold" style={{ color: '#176b52' }}>
             {nStudents}
           </p>
         </div>
         <div>
-          <label className="text-[11px] font-bold block mb-1">السعر لكل طالب (ج)</label>
+          <label className="text-[11px] font-bold block mb-1">الأجر (ج) — اكتبه بنفسك</label>
           <input
             type="number"
             min={0}
             step="0.01"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-            placeholder="مثال: 5"
+            value={amountStr}
+            onChange={(e) => setAmountStr(e.target.value)}
+            placeholder="مثال: 200"
             className="w-full border rounded-xl px-3 py-2.5 text-[14px]"
             required
           />
         </div>
-      </div>
-      <div className="rounded-xl px-3 py-2 text-[13px] font-bold" style={{ background: '#e8f7f0', color: '#176b52' }}>
-        القبض = {nStudents} × {priceNum || 0} = {amount.toLocaleString('en-US')} ج
       </div>
       <input
         value={note}
