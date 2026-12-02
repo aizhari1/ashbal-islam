@@ -72,5 +72,6 @@ export async function sendChatMessage(formData: FormData) {
 
   revalidatePath('/admin/chat')
   revalidatePath('/teacher/chat')
+  revalidatePath('/supervisor/chat')
   return { success: true }
 }
