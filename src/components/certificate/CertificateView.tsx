@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, forwardRef } from 'react'
 import type { CertificateData, TemplateKey } from '@/lib/certificates'
 import { BRAND, fmtArabicDate, subtitleFor } from '@/lib/certificates'
+import { ACADEMY_SEAL_DATA_URL } from '@/lib/academy-seal'
 
 export const CERT_W = 1100
 export const CERT_H = 778
@@ -169,7 +170,7 @@ const Seal = ({ color }: { color: string }) => (
   <div style={{ position: 'relative', width: 120, height: 120 }}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img
-      src="/seal.svg"
+      src={ACADEMY_SEAL_DATA_URL}
       alt="ختم أكاديمية أشبال الإسلام"
       crossOrigin="anonymous"
       style={{
