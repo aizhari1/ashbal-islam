@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { PayrollActions } from './PayrollActions'
+import { SupervisorPayrollSection } from './SupervisorPayrollSection'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,7 +31,7 @@ function monthBounds(key?: string) {
 export default async function PayrollPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string; q?: string; pay?: string }>
+  searchParams: Promise<{ month?: string; q?: string; pay?: string; tab?: string }>
 }) {
   try {
     const sp = await searchParams
@@ -41,6 +42,8 @@ export default async function PayrollPage({
       data: { user },
     } = await supabase.auth.getUser()
     if (!user) redirect('/login')
+
+    const tab = sp.tab === 'supervisors' ? 'supervisors' : 'teachers'
 
     const { data: teachers } = await supabase
       .from('teachers')
@@ -159,10 +162,12 @@ export default async function PayrollPage({
         <div className="flex items-center justify-between gap-2">
           <div>
             <h1 className="text-[18px] font-bold" style={{ color: '#00513c' }}>
-              رواتب المعلمين
+              {tab === 'supervisors' ? 'رواتب الإشراف' : 'رواتب المعلمين'}
             </h1>
             <p className="text-[12px]" style={{ color: '#6f7974' }}>
-              {label} · يحسب من سعر حصة المعلم (teacher_session_rate)
+              {tab === 'supervisors'
+                ? `${label} · يحسب من عدد الطلاب اللي دفعوا × السعر`
+                : `${label} · يحسب من سعر حصة المعلم`}
             </p>
           </div>
           <Link href="/admin" className="text-[12px] font-bold" style={{ color: '#176b52' }}>
@@ -171,14 +176,40 @@ export default async function PayrollPage({
         </div>
 
         <div className="flex items-center justify-between gap-2 text-[12px] font-bold">
-          <Link href={`/admin/payroll?month=${prevKey}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ''}${payFilter ? `&pay=${payFilter}` : ''}`} style={{ color: '#176b52' }}>
+          <Link href={`/admin/payroll?month=${prevKey}&tab=${tab}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ''}${payFilter ? `&pay=${payFilter}` : ''}`} style={{ color: '#176b52' }}>
             ← السابق
           </Link>
-          <Link href={`/admin/payroll?month=${nextKey}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ''}${payFilter ? `&pay=${payFilter}` : ''}`} style={{ color: '#176b52' }}>
+          <Link href={`/admin/payroll?month=${nextKey}&tab=${tab}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ''}${payFilter ? `&pay=${payFilter}` : ''}`} style={{ color: '#176b52' }}>
             التالي →
           </Link>
         </div>
 
+        <div className="flex gap-2">
+          <Link
+            href={`/admin/payroll?month=${key}`}
+            className="flex-1 text-center py-2.5 rounded-xl text-[13px] font-bold"
+            style={tab === 'teachers' ? { background: '#176b52', color: '#fff' } : { background: '#fff', color: '#3f4944', border: '1px solid #e5efe8' }}
+          >
+            معلمين
+          </Link>
+          <Link
+            href={`/admin/payroll?month=${key}&tab=supervisors`}
+            className="flex-1 text-center py-2.5 rounded-xl text-[13px] font-bold"
+            style={tab === 'supervisors' ? { background: '#176b52', color: '#fff' } : { background: '#fff', color: '#3f4944', border: '1px solid #e5efe8' }}
+          >
+            مشرفين
+          </Link>
+        </div>
+
+        {tab === 'supervisors' ? (
+          <SupervisorPayrollSection
+            monthStart={monthStart}
+            monthEnd={monthEnd}
+            monthKey={key}
+            monthLabel={label}
+          />
+        ) : (
+        <>
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-2xl p-3 text-white" style={{ background: 'linear-gradient(135deg,#00513c,#176b52)' }}>
             <p className="text-[11px] opacity-80">إجمالي الرواتب</p>
@@ -276,6 +307,8 @@ export default async function PayrollPage({
             </p>
           )}
         </div>
+        </>
+        )}
       </div>
     )
   } catch (e: any) {
