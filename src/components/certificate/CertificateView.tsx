@@ -166,13 +166,19 @@ function Decor({ t: key }: { t: TemplateKey }) {
 }
 
 const Seal = ({ color }: { color: string }) => (
-  <div style={{ position: 'relative', width: 112, height: 112 }}>
-    <svg width="112" height="112" viewBox="-56 -56 112 112" style={{ position: 'absolute', inset: 0 }}>
-      <circle r="53" fill="none" stroke={color} strokeWidth="3" />
-      <circle r="47" fill="none" stroke={color} strokeWidth="1.4" strokeDasharray="3 4" />
-    </svg>
+  <div style={{ position: 'relative', width: 120, height: 120 }}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src="/logo.jpg" alt="" crossOrigin="anonymous" style={{ position: 'absolute', top: 12, left: 12, width: 88, height: 88, borderRadius: '50%', objectFit: 'cover', background: '#fff' }} />
+    <img
+      src="/seal.svg"
+      alt="ختم أكاديمية أشبال الإسلام"
+      crossOrigin="anonymous"
+      style={{
+        width: 120,
+        height: 120,
+        objectFit: 'contain',
+        display: 'block',
+      }}
+    />
   </div>
 )
 
