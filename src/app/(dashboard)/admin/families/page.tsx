@@ -67,7 +67,7 @@ export default async function FamiliesPage() {
                     <p className="text-[11px]" dir="ltr" style={{ color: '#6f7974' }}>{list[0].phone}</p>
                   </div>
                   {due > 0 && (
-                    <span className="badge-err">مستحق {due.toLocaleString('ar-EG')}</span>
+                    <span className="badge-err">مستحق {due.toLocaleString('en-US')}</span>
                   )}
                 </div>
                 <div className="space-y-1.5">
