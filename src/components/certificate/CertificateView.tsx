@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, forwardRef } from 'react'
 import type { CertificateData, TemplateKey } from '@/lib/certificates'
 import { BRAND, fmtArabicDate, subtitleFor } from '@/lib/certificates'
-import { ACADEMY_SEAL_DATA_URL } from '@/lib/academy-seal'
 
 export const CERT_W = 1100
 export const CERT_H = 778
@@ -166,6 +165,8 @@ function Decor({ t: key }: { t: TemplateKey }) {
   )
 }
 
+const SEAL_SRC = 'https://bmemllsjduxlqmwnpfya.supabase.co/storage/v1/object/public/brand/seal.png'
+
 const Seal = ({ color }: { color: string }) => (
   <div
     style={{
@@ -180,7 +181,7 @@ const Seal = ({ color }: { color: string }) => (
   >
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img
-      src={ACADEMY_SEAL_DATA_URL}
+      src={SEAL_SRC}
       alt="ختم أكاديمية أشبال الإسلام"
       crossOrigin="anonymous"
       style={{
@@ -189,7 +190,6 @@ const Seal = ({ color }: { color: string }) => (
         objectFit: 'contain',
         display: 'block',
         background: 'transparent',
-        mixBlendMode: 'multiply',
       }}
     />
   </div>
