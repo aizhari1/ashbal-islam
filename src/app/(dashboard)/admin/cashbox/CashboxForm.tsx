@@ -1,18 +1,7 @@
 'use client'
 
 import { useMemo, useState, useTransition } from 'react'
-import { createClient } from '@/lib/supabase/client'
-import { useRouter } from 'next/navigation'
-
-function defaultExpenseMonth() {
-  const now = new Date()
-  // أول يومين من الشهر → المصروف الافتراضي للشهر السابق (قبض متأخر)
-  if (now.getDate() <= 2) {
-    const d = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-  }
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-}
+import { recordCashboxEntry } from '@/app/actions/cashbox'
 
 function monthOptions() {
   const out: { value: string; label: string }[] = []
@@ -20,110 +9,65 @@ function monthOptions() {
   for (let i = 0; i < 8; i++) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
     const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-    const label = d.toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' })
+    const label = d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' })
     out.push({ value, label })
   }
   return out
 }
 
-export function CashboxForm() {
-  const router = useRouter()
-  const options = useMemo(() => monthOptions(), [])
+export default function CashboxForm() {
+  const months = useMemo(() => monthOptions(), [])
+  const [type, setType] = useState<'income' | 'expense'>('expense')
   const [amount, setAmount] = useState('')
-  const [category, setCategory] = useState('رواتب')
-  const [description, setDescription] = useState('')
-  const [month, setMonth] = useState(defaultExpenseMonth)
+  const [note, setNote] = useState('')
+  const [month, setMonth] = useState(months[0]?.value || '')
   const [msg, setMsg] = useState('')
-  const [isPending, startTransition] = useTransition()
+  const [pending, start] = useTransition()
 
-  function submit(e: React.FormEvent) {
-    e.preventDefault()
-    const amt = Number(amount)
-    if (!amt || amt <= 0) {
-      setMsg('أدخل مبلغاً صحيحاً')
-      return
-    }
-    if (!/^\d{4}-\d{2}$/.test(month)) {
-      setMsg('اختار شهر صحيح')
-      return
-    }
-    startTransition(async () => {
-      const supabase = createClient()
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      const { error } = await supabase.from('activity_log').insert({
-        actor_id: user?.id,
-        action: 'finance_expense',
-        entity_type: 'finance',
-        details: {
-          amount: amt,
-          category,
-          description,
-          entry_type: 'مصروف',
-          month,
-        },
-      })
-      if (error) setMsg(error.message)
+  const submit = () => {
+    setMsg('')
+    start(async () => {
+      const fd = new FormData()
+      fd.set('type', type)
+      fd.set('amount', amount)
+      fd.set('note', note)
+      fd.set('month', month)
+      const r: any = await recordCashboxEntry(fd)
+      if (r?.error) setMsg(r.error)
       else {
-        setMsg(`تم تسجيل المصروف على شهر ${month}`)
+        setMsg('تم ✓')
         setAmount('')
-        setDescription('')
-        router.refresh()
+        setNote('')
       }
     })
   }
 
   return (
-    <form onSubmit={submit} className="space-y-2">
-      <input
-        type="number"
-        step="0.01"
-        value={amount}
-        onChange={(e) => setAmount(e.target.value)}
-        placeholder="المبلغ"
-        className="w-full border rounded-xl px-3 py-2.5 text-[14px]"
-        required
-      />
-      <select
-        value={category}
-        onChange={(e) => setCategory(e.target.value)}
-        className="w-full border rounded-xl px-3 py-2.5 text-[14px]"
-      >
-        <option>رواتب</option>
-        <option>رواتب إشراف</option>
-        <option>إيجار</option>
-        <option>مصاريف تشغيل</option>
-        <option>أخرى</option>
-      </select>
+    <div className="card p-4 space-y-3">
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={() => setType('expense')} className="rounded-xl py-2 text-[13px] font-bold"
+          style={type === 'expense' ? { background: '#ba1a1a', color: '#fff' } : { background: '#fff', border: '1px solid #e5efe8' }}>مصروف</button>
+        <button type="button" onClick={() => setType('income')} className="rounded-xl py-2 text-[13px] font-bold"
+          style={type === 'income' ? { background: '#176b52', color: '#fff' } : { background: '#fff', border: '1px solid #e5efe8' }}>دخل</button>
+      </div>
       <div>
-        <label className="text-[11px] font-bold block mb-1">شهر الاستحقاق (مش شهر الدفع)</label>
-        <select
-          value={month}
-          onChange={(e) => setMonth(e.target.value)}
-          className="w-full border rounded-xl px-3 py-2.5 text-[14px]"
-        >
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
+        <label className="text-[12px]" style={{ color: '#6f7974' }}>الشهر</label>
+        <select value={month} onChange={(e) => setMonth(e.target.value)} className="w-full mt-1 rounded-xl border px-3 py-2 text-[13px]">
+          {months.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
         </select>
       </div>
-      <input
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-        placeholder="الوصف"
-        className="w-full border rounded-xl px-3 py-2.5 text-[14px]"
-      />
-      {msg && <p className="text-[12px] text-[#0d9b8a]">{msg}</p>}
-      <button
-        type="submit"
-        disabled={isPending}
-        className="w-full bg-[#0d9b8a] text-white py-2.5 rounded-xl font-bold disabled:opacity-50"
-      >
-        تسجيل المصروف
+      <div>
+        <label className="text-[12px]" style={{ color: '#6f7974' }}>المبلغ</label>
+        <input value={amount} onChange={(e) => setAmount(e.target.value)} type="number" className="w-full mt-1 rounded-xl border px-3 py-2 text-[13px]" dir="ltr" />
+      </div>
+      <div>
+        <label className="text-[12px]" style={{ color: '#6f7974' }}>ملاحظة</label>
+        <input value={note} onChange={(e) => setNote(e.target.value)} className="w-full mt-1 rounded-xl border px-3 py-2 text-[13px]" />
+      </div>
+      <button type="button" disabled={pending} onClick={submit} className="w-full rounded-xl py-3 text-[14px] font-bold text-white" style={{ background: '#176b52' }}>
+        {pending ? '...' : 'حفظ'}
       </button>
-    </form>
+      {msg && <p className="text-[12px] text-center">{msg}</p>}
+    </div>
   )
 }
