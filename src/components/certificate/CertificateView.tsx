@@ -167,17 +167,29 @@ function Decor({ t: key }: { t: TemplateKey }) {
 }
 
 const Seal = ({ color }: { color: string }) => (
-  <div style={{ position: 'relative', width: 120, height: 120 }}>
+  <div
+    style={{
+      position: 'relative',
+      width: 128,
+      height: 128,
+      background: 'transparent',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+    }}
+  >
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img
       src={ACADEMY_SEAL_DATA_URL}
       alt="ختم أكاديمية أشبال الإسلام"
       crossOrigin="anonymous"
       style={{
-        width: 120,
-        height: 120,
+        width: 128,
+        height: 128,
         objectFit: 'contain',
         display: 'block',
+        background: 'transparent',
+        mixBlendMode: 'multiply',
       }}
     />
   </div>
