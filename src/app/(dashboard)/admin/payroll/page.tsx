@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { PayrollActions } from './PayrollActions'
 import { SupervisorPayrollSection } from './SupervisorPayrollSection'
+import { OwnerPayrollSection } from './OwnerPayrollSection'
 
 export const dynamic = 'force-dynamic'
 
@@ -43,7 +44,7 @@ export default async function PayrollPage({
     } = await supabase.auth.getUser()
     if (!user) redirect('/login')
 
-    const tab = sp.tab === 'supervisors' ? 'supervisors' : 'teachers'
+    const tab = sp.tab === 'supervisors' ? 'supervisors' : sp.tab === 'owner' ? 'owner' : 'teachers'
 
     const { data: teachers } = await supabase
       .from('teachers')
@@ -162,12 +163,14 @@ export default async function PayrollPage({
         <div className="flex items-center justify-between gap-2">
           <div>
             <h1 className="text-[18px] font-bold" style={{ color: '#00513c' }}>
-              {tab === 'supervisors' ? 'رواتب الإشراف' : 'رواتب المعلمين'}
+              {tab === 'supervisors' ? 'رواتب الإشراف' : tab === 'owner' ? 'قبض المدير العام' : 'رواتب المعلمين'}
             </h1>
             <p className="text-[12px]" style={{ color: '#6f7974' }}>
               {tab === 'supervisors'
-                ? `${label} · يحسب من عدد الطلاب اللي دفعوا × السعر`
-                : `${label} · يحسب من سعر حصة المعلم`}
+                ? `${label} · أجر يدوي للمشرف`
+                : tab === 'owner'
+                  ? `${label} · قبض المدير العام (يدوي)`
+                  : `${label} · يحسب من سعر حصة المعلم`}
             </p>
           </div>
           <Link href="/admin" className="text-[12px] font-bold" style={{ color: '#176b52' }}>
@@ -199,6 +202,13 @@ export default async function PayrollPage({
           >
             مشرفين
           </Link>
+          <Link
+            href={`/admin/payroll?month=${key}&tab=owner`}
+            className="flex-1 text-center py-2.5 rounded-xl text-[13px] font-bold"
+            style={tab === 'owner' ? { background: '#755b1b', color: '#fff' } : { background: '#fff', color: '#3f4944', border: '1px solid #e5efe8' }}
+          >
+            المدير
+          </Link>
         </div>
 
         {tab === 'supervisors' ? (
@@ -208,6 +218,8 @@ export default async function PayrollPage({
             monthKey={key}
             monthLabel={label}
           />
+        ) : tab === 'owner' ? (
+          <OwnerPayrollSection monthKey={key} monthLabel={label} />
         ) : (
         <>
         <div className="grid grid-cols-2 gap-2">
