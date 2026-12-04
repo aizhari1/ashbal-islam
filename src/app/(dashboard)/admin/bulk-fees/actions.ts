@@ -40,16 +40,42 @@ export async function loadBulkFeeRows(): Promise<{ rows?: BulkFeeRow[]; error?: 
 }
 
 /** تعميم: يضبط الرسوم الإضافية للطلاب المحددين (القيمة الفارغة = ما يتغيّرش) */
-export async function applyBulkFees(input: { ids: string[]; ads?: number | null; sup?: number | null; other?: number | null }) {
+export async function applyBulkFees(input: { ids: string[]; ads?: number | null; sup?: number | null; other?: number | null; teacherRate?: number | null; teacherHalf?: boolean }) {
   const staff = await requireStaff()
   if (!staff.ok) return { error: staff.error || 'غير مصرح' }
   const ids = Array.from(new Set((input.ids || []).filter(Boolean))).slice(0, 3000)
   if (!ids.length) return { error: 'اختار طلاب الأول' }
   const norm = (v: unknown) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Math.max(0, Math.round(Number(v) * 100) / 100))
   const ads = norm(input.ads), sup = norm(input.sup), other = norm(input.other)
-  if (ads === null && sup === null && other === null) return { error: 'اكتب قيمة واحدة على الأقل' }
+  const tRate = norm(input.teacherRate)
+  const tHalf = !!input.teacherHalf
+  if (ads === null && sup === null && other === null && tRate === null && !tHalf) return { error: 'اكتب قيمة واحدة على الأقل' }
 
   const sb = serviceClient()
+
+  // سعر حصة المعلم: قيمة ثابتة، أو نص سعر ولي الأمر لكل طالب
+  if (tRate !== null || tHalf) {
+    if (tRate !== null && tRate <= 0) return { error: 'سعر المعلم لازم يكون أكبر من صفر' }
+    if (tRate !== null) {
+      for (let i = 0; i < ids.length; i += 200) {
+        const { error } = await sb.from('students').update({ teacher_session_rate: tRate }).in('id', ids.slice(i, i + 200))
+        if (error) return { error: /teacher_session_rate/.test(error.message) ? 'نفّذ migration 009_teacher_session_rate.sql الأول' : error.message }
+      }
+    } else {
+      const { data: sts, error } = await sb.from('students').select('id, price_per_session').in('id', ids)
+      if (error) return { error: error.message }
+      for (const s of sts || []) {
+        const half = Math.round((Number(s.price_per_session) / 2) * 100) / 100
+        if (!(half > 0)) continue
+        const { error: e2 } = await sb.from('students').update({ teacher_session_rate: half }).eq('id', s.id)
+        if (e2) return { error: e2.message }
+      }
+    }
+    if (ads === null && sup === null && other === null) {
+      revalidatePath('/admin/bulk-fees'); revalidatePath('/admin/payroll'); revalidatePath('/teacher/dues')
+      return { ok: true as const, count: ids.length }
+    }
+  }
   const logs = await fetchAllRows<any>((f, t) => sb.from('activity_log')
     .select('entity_id, details').eq('action', 'student_extra_costs')
     .order('created_at', { ascending: false }).range(f, t))
@@ -74,6 +100,8 @@ export async function applyBulkFees(input: { ids: string[]; ads?: number | null;
     if (error) return { error: error.message }
   }
   revalidatePath('/admin/bulk-fees')
+  revalidatePath('/admin/payroll')
+  revalidatePath('/teacher/dues')
   revalidatePath('/supervisor/edit-student')
   return { ok: true as const, count: ids.length }
 }
