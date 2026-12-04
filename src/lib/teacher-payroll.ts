@@ -63,8 +63,11 @@ export async function fetchPresentAttendance(
 ) {
   const baseCols = opts.columns || 'id, teacher_id, student_id, session_date, status'
   const studentCols = opts.studentCols || 'name, price_per_session, teacher_session_rate'
-  const selectWithRate = `${baseCols}, students(${studentCols})`
-  const selectFallback = `${baseCols}, students(name, price_per_session)`
+  // لازم teacher_session_rate يتجاب دايمًا (حتى لو المستدعي حدد أعمدة تانية)، وإلا الحساب يرجع لسعر ولي الأمر
+  const withRateCols = /teacher_session_rate/.test(studentCols) ? studentCols : `${studentCols}, teacher_session_rate`
+  const fallbackCols = studentCols.replace(/,?\s*teacher_session_rate/g, '').replace(/^\s*,\s*/, '') || 'name, price_per_session'
+  const selectWithRate = `${baseCols}, students(${withRateCols})`
+  const selectFallback = `${baseCols}, students(${fallbackCols})`
 
   async function page(select: string) {
     const out: any[] = []
