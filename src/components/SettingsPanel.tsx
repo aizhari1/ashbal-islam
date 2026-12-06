@@ -1,9 +1,14 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { LogoutButton } from '@/components/LogoutButton'
-import { NotificationBell } from '@/components/NotificationBell'
+import {
+  getMyNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+  savePushSubscription,
+} from '@/app/actions/notifications'
 
 const THEME_KEY = 'ashbal_theme'
 
@@ -12,48 +17,287 @@ function applyTheme(mode: 'light' | 'dark') {
   root.classList.toggle('dark', mode === 'dark')
   root.setAttribute('data-theme', mode)
   root.style.colorScheme = mode
-  try { localStorage.setItem(THEME_KEY, mode) } catch { /* ignore */ }
+  try {
+    localStorage.setItem(THEME_KEY, mode)
+  } catch {
+    /* ignore */
+  }
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) meta.setAttribute('content', mode === 'dark' ? '#0d1a15' : '#176b52')
 }
 
-/** الإعدادات: وضع ليلي/نهاري + إشعارات + تسجيل خروج (مشترك بين الأدوار الثلاثة) */
-export function SettingsPanel({ backHref, notificationsHref }: { backHref: string; notificationsHref?: string }) {
+type Notif = {
+  id: string
+  kind: string
+  title: string
+  body: string
+  url: string | null
+  read_at: string | null
+  created_at: string
+}
+
+function timeAgo(iso: string) {
+  const diff = Math.max(0, Date.now() - new Date(iso).getTime())
+  const m = Math.floor(diff / 60000)
+  if (m < 1) return 'الآن'
+  if (m < 60) return `منذ ${m} د`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `منذ ${h} س`
+  return `منذ ${Math.floor(h / 24)} ي`
+}
+
+/** إعدادات موحّدة: مظهر · إشعارات · خروج — للأدوار الثلاثة */
+export function SettingsPanel({ backHref }: { backHref: string }) {
   const [mode, setMode] = useState<'light' | 'dark'>('light')
+  const [items, setItems] = useState<Notif[]>([])
+  const [unread, setUnread] = useState(0)
+  const [pending, start] = useTransition()
+  const [pushMsg, setPushMsg] = useState('')
+  const [pushOk, setPushOk] = useState(false)
+
   useEffect(() => {
-    try { if (localStorage.getItem(THEME_KEY) === 'dark') setMode('dark') } catch { /* ignore */ }
+    try {
+      if (localStorage.getItem(THEME_KEY) === 'dark') setMode('dark')
+    } catch {
+      /* ignore */
+    }
   }, [])
-  const pick = (m: 'light' | 'dark') => { setMode(m); applyTheme(m) }
+
+  const loadNotifs = useCallback(() => {
+    start(async () => {
+      const r = await getMyNotifications()
+      if (!r.error) {
+        setItems((r.items as Notif[]) || [])
+        setUnread(r.unread || 0)
+      }
+    })
+  }, [])
+
+  useEffect(() => {
+    loadNotifs()
+  }, [loadNotifs])
+
+  function pick(m: 'light' | 'dark') {
+    setMode(m)
+    applyTheme(m)
+  }
+
+  async function enablePush() {
+    setPushMsg('')
+    try {
+      if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+        setPushMsg('الجهاز أو المتصفح لا يدعم الإشعارات')
+        return
+      }
+      const perm = await Notification.requestPermission()
+      if (perm !== 'granted') {
+        setPushMsg('لازم توافق على الإشعارات من إعدادات المتصفح')
+        return
+      }
+      const reg = await navigator.serviceWorker.ready
+      const keyRes = await fetch('/api/push/vapid-public').catch(() => null)
+      let vapid: string | null = null
+      if (keyRes?.ok) {
+        const j = await keyRes.json()
+        vapid = j?.publicKey || j?.key || null
+      }
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: vapid || undefined,
+      })
+      const json = sub.toJSON()
+      const r = await savePushSubscription({
+        endpoint: json.endpoint || '',
+        keys: json.keys as any,
+      })
+      if (r?.error) setPushMsg(r.error)
+      else {
+        setPushOk(true)
+        setPushMsg('تم تفعيل إشعارات الجهاز')
+      }
+    } catch (e: any) {
+      setPushMsg(e?.message || 'تعذر تفعيل الإشعارات')
+    }
+  }
 
   return (
-    <div className="min-h-dvh max-w-lg mx-auto pb-24" style={{ background: '#eefdf6' }}>
+    <div className="min-h-dvh max-w-lg mx-auto pb-28" style={{ background: 'var(--background, #eefdf6)' }}>
       <header className="px-4 py-3 flex items-center gap-3">
-        <Link href={backHref} className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm">
-          <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
+        <Link
+          href={backHref}
+          className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-sm"
+          aria-label="رجوع"
+        >
+          <span className="material-symbols-outlined text-[22px]">arrow_forward</span>
         </Link>
-        <h1 className="text-[16px] font-bold" style={{ color: '#00513c' }}>الإعدادات</h1>
+        <div className="flex-1">
+          <h1 className="text-[17px] font-bold" style={{ color: '#00513c' }}>
+            الإعدادات
+          </h1>
+          <p className="text-[11px]" style={{ color: '#6f7974' }}>
+            المظهر · الإشعارات · تسجيل الخروج
+          </p>
+        </div>
       </header>
+
       <div className="px-4 space-y-3">
-        <section className="card p-4 space-y-3">
-          <p className="text-[13px] font-bold">المظهر</p>
-          <div className="grid grid-cols-2 gap-2">
-            {([['light', 'نهاري', 'light_mode'], ['dark', 'ليلي', 'dark_mode']] as const).map(([k, l, ic]) => (
-              <button key={k} type="button" onClick={() => pick(k)} className="rounded-xl py-3 text-[13px] font-bold flex items-center justify-center gap-2"
-                style={mode === k ? { background: '#176b52', color: '#fff' } : { background: '#fff', color: '#3f4944', border: '1px solid #e5efe8' }}>
-                <span className="material-symbols-outlined text-[18px]">{ic}</span>{l}
+        {/* المظهر */}
+        <section className="card p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <span
+              className="w-9 h-9 rounded-xl flex items-center justify-center material-symbols-outlined"
+              style={{ background: '#e8f7f0', color: '#176b52' }}
+            >
+              palette
+            </span>
+            <div>
+              <p className="text-[14px] font-bold">المظهر</p>
+              <p className="text-[11px]" style={{ color: '#6f7974' }}>
+                الوضع الليلي والنهاري من هنا فقط
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            {(
+              [
+                ['light', 'نهاري', 'light_mode'],
+                ['dark', 'ليلي', 'dark_mode'],
+              ] as const
+            ).map(([k, label, icon]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => pick(k)}
+                className="rounded-2xl py-3.5 text-[14px] font-bold flex flex-col items-center gap-1.5"
+                style={
+                  mode === k
+                    ? { background: '#176b52', color: '#fff', boxShadow: '0 4px 14px rgba(23,107,82,0.35)' }
+                    : { background: '#fff', color: '#3f4944', border: '1px solid #e5efe8' }
+                }
+              >
+                <span className="material-symbols-outlined text-[26px]">{icon}</span>
+                {label}
               </button>
             ))}
           </div>
         </section>
-        <section className="card p-4 space-y-2">
-          <p className="text-[13px] font-bold">الإشعارات</p>
-          <p className="text-[11px]" style={{ color: '#6f7974' }}>افتح الجرس وفعّل الإشعارات على الجهاز ده.</p>
-          <div className="flex items-center gap-3">
-            <NotificationBell hrefAll={notificationsHref || backHref} />
-            {notificationsHref && <Link href={notificationsHref} className="text-[12px] font-bold" style={{ color: '#176b52' }}>كل الإشعارات ←</Link>}
+
+        {/* الإشعارات */}
+        <section className="card p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <span
+              className="w-9 h-9 rounded-xl flex items-center justify-center material-symbols-outlined relative"
+              style={{ background: '#e8f7f0', color: '#176b52' }}
+            >
+              notifications
+              {unread > 0 && (
+                <span
+                  className="absolute -top-1 -left-1 min-w-[18px] h-[18px] rounded-full text-[10px] font-bold flex items-center justify-center text-white px-1"
+                  style={{ background: '#ba1a1a' }}
+                >
+                  {unread > 9 ? '9+' : unread}
+                </span>
+              )}
+            </span>
+            <div className="flex-1">
+              <p className="text-[14px] font-bold">الإشعارات</p>
+              <p className="text-[11px]" style={{ color: '#6f7974' }}>
+                {unread > 0 ? `${unread} غير مقروء` : 'لا إشعارات جديدة'}
+              </p>
+            </div>
+            {unread > 0 && (
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() =>
+                  start(async () => {
+                    await markAllNotificationsRead()
+                    loadNotifs()
+                  })
+                }
+                className="text-[11px] font-bold px-2.5 py-1.5 rounded-full"
+                style={{ background: '#e8f7f0', color: '#176b52' }}
+              >
+                قراءة الكل
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={enablePush}
+            className="w-full rounded-xl py-3 text-[13px] font-bold mb-3 flex items-center justify-center gap-2"
+            style={{
+              background: pushOk ? '#e8f7f0' : '#176b52',
+              color: pushOk ? '#176b52' : '#fff',
+            }}
+          >
+            <span className="material-symbols-outlined text-[18px]">
+              {pushOk ? 'check_circle' : 'notifications_active'}
+            </span>
+            {pushOk ? 'الإشعارات مفعّلة على الجهاز' : 'تفعيل إشعارات الجهاز'}
+          </button>
+          {pushMsg && (
+            <p className="text-[11px] mb-3 text-center" style={{ color: '#6f7974' }}>
+              {pushMsg}
+            </p>
+          )}
+
+          <div className="space-y-2 max-h-[40vh] overflow-y-auto">
+            {items.length === 0 && (
+              <p className="text-[12px] text-center py-4" style={{ color: '#6f7974' }}>
+                مفيش إشعارات حالياً
+              </p>
+            )}
+            {items.slice(0, 20).map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                className="w-full text-right rounded-xl p-3"
+                style={{
+                  background: n.read_at ? '#f7faf8' : '#e8f7f0',
+                  border: '1px solid #e5efe8',
+                }}
+                onClick={() =>
+                  start(async () => {
+                    if (!n.read_at) await markNotificationRead(n.id)
+                    if (n.url) window.location.href = n.url
+                    else loadNotifs()
+                  })
+                }
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-[13px] font-bold leading-snug">{n.title}</p>
+                  <span className="text-[10px] shrink-0" style={{ color: '#6f7974' }}>
+                    {timeAgo(n.created_at)}
+                  </span>
+                </div>
+                {n.body && (
+                  <p className="text-[11px] mt-1 leading-snug" style={{ color: '#6f7974' }}>
+                    {n.body}
+                  </p>
+                )}
+              </button>
+            ))}
           </div>
         </section>
+
+        {/* الخروج */}
         <section className="card p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <span
+              className="w-9 h-9 rounded-xl flex items-center justify-center material-symbols-outlined"
+              style={{ background: '#ffdad6', color: '#ba1a1a' }}
+            >
+              logout
+            </span>
+            <div>
+              <p className="text-[14px] font-bold">الحساب</p>
+              <p className="text-[11px]" style={{ color: '#6f7974' }}>
+                إنهاء الجلسة على الجهاز ده
+              </p>
+            </div>
+          </div>
           <LogoutButton />
         </section>
       </div>

@@ -3,7 +3,7 @@ import './globals.css'
 import '@/lib/force-latin-digits'
 import { SessionRestorer } from '@/components/SessionRestorer'
 import { InstallAshbal } from '@/components/InstallAshbal'
-import { ThemeToggle, THEME_INIT_SCRIPT } from '@/components/ThemeToggle'
+import { THEME_INIT_SCRIPT } from '@/components/ThemeToggle'
 
 export const metadata: Metadata = {
   title: 'أكاديمية أشبال الإسلام',
@@ -76,7 +76,6 @@ export default function RootLayout({
       </head>
       <body className="antialiased">
         <SessionRestorer />
-        <ThemeToggle />
         {children}
         <InstallAshbal />
       </body>
