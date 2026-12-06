@@ -38,12 +38,13 @@ export const CATEGORIES: { key: CertCategory; name: string }[] = [
   { key: 'kids', name: 'أطفال' },
 ]
 
-/** خلفيات الشهادات الرسمية المعتمدة من إدارة الأكاديمية */
+/** خلفيات الشهادات الرسمية الفاضية (من غير اسم) */
+const BG = 'https://bmemllsjduxlqmwnpfya.supabase.co/storage/v1/object/public/certificates/templates'
 export const OFFICIAL_BG: Record<string, string> = {
-  ashbal_green: 'https://bmemllsjduxlqmwnpfya.supabase.co/storage/v1/object/public/certificates/templates/green.jpg',
-  ashbal_blue: 'https://bmemllsjduxlqmwnpfya.supabase.co/storage/v1/object/public/certificates/templates/blue.jpg',
-  ashbal_burgundy: 'https://bmemllsjduxlqmwnpfya.supabase.co/storage/v1/object/public/certificates/templates/burgundy.jpg',
-  ashbal_turquoise: 'https://bmemllsjduxlqmwnpfya.supabase.co/storage/v1/object/public/certificates/templates/turquoise.jpg',
+  ashbal_green: `${BG}/green.jpg?v=2`,
+  ashbal_blue: `${BG}/blue.jpg?v=2`,
+  ashbal_burgundy: `${BG}/burgundy.jpg?v=2`,
+  ashbal_turquoise: `${BG}/turquoise.jpg?v=2`,
 }
 
 export const TEMPLATES: { key: TemplateKey; name: string; desc: string; gender?: Gender; category: CertCategory }[] = [
