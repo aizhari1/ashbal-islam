@@ -1,5 +1,20 @@
 export type Gender = 'male' | 'female'
-export type TemplateKey = 'gold' | 'emerald' | 'royal' | 'rose' | 'medal' | 'kids' | 'boys' | 'girls' | 'men' | 'women' | 'navy'
+export type TemplateKey =
+  | 'ashbal_green'
+  | 'ashbal_blue'
+  | 'ashbal_burgundy'
+  | 'ashbal_turquoise'
+  | 'gold'
+  | 'emerald'
+  | 'royal'
+  | 'rose'
+  | 'medal'
+  | 'kids'
+  | 'boys'
+  | 'girls'
+  | 'men'
+  | 'women'
+  | 'navy'
 
 export type CertificateData = {
   template: TemplateKey
@@ -14,15 +29,28 @@ export type CertificateData = {
   signer: string
 }
 
-export type CertCategory = 'men' | 'women' | 'kids'
+export type CertCategory = 'official' | 'men' | 'women' | 'kids'
 
 export const CATEGORIES: { key: CertCategory; name: string }[] = [
+  { key: 'official', name: 'رسمية' },
   { key: 'men', name: 'رجال' },
   { key: 'women', name: 'نساء' },
   { key: 'kids', name: 'أطفال' },
 ]
 
+/** خلفيات الشهادات الرسمية المعتمدة من إدارة الأكاديمية */
+export const OFFICIAL_BG: Record<string, string> = {
+  ashbal_green: 'https://bmemllsjduxlqmwnpfya.supabase.co/storage/v1/object/public/certificates/templates/green.jpg',
+  ashbal_blue: 'https://bmemllsjduxlqmwnpfya.supabase.co/storage/v1/object/public/certificates/templates/blue.jpg',
+  ashbal_burgundy: 'https://bmemllsjduxlqmwnpfya.supabase.co/storage/v1/object/public/certificates/templates/burgundy.jpg',
+  ashbal_turquoise: 'https://bmemllsjduxlqmwnpfya.supabase.co/storage/v1/object/public/certificates/templates/turquoise.jpg',
+}
+
 export const TEMPLATES: { key: TemplateKey; name: string; desc: string; gender?: Gender; category: CertCategory }[] = [
+  { key: 'ashbal_green', name: 'شكر وتقدير — أخضر', desc: 'القالب الرسمي الأخضر', category: 'official' },
+  { key: 'ashbal_blue', name: 'تقدير — أزرق', desc: 'القالب الرسمي الأزرق', category: 'official' },
+  { key: 'ashbal_burgundy', name: 'تقدير — عنابي', desc: 'القالب الرسمي العنابي', category: 'official' },
+  { key: 'ashbal_turquoise', name: 'شكر — تركواز', desc: 'القالب الرسمي التركواز', category: 'official' },
   { key: 'navy', name: 'كحلي عصري', desc: 'كحلي وذهبي · تصميم عصري', gender: 'male', category: 'men' },
   { key: 'men', name: 'أخضر وقور', desc: 'أخضر وذهبي وقور', gender: 'male', category: 'men' },
   { key: 'gold', name: 'ذهبي كلاسيك', desc: 'إطار ذهبي على ورق عاجي', gender: 'male', category: 'men' },
@@ -35,7 +63,7 @@ export const TEMPLATES: { key: TemplateKey; name: string; desc: string; gender?:
 ]
 
 export const DEFAULT_TITLE = 'شهادة تقدير'
-export const DEFAULT_SIGNER = 'إدارة الأكاديمية'
+export const DEFAULT_SIGNER = 'مدير أشبال الإسلام'
 export const BRAND = 'أكاديمية أشبال الإسلام'
 
 export function subtitleFor(g: Gender) {
@@ -54,6 +82,14 @@ export function fmtArabicDate(d: string) {
   const months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
   const [y, m, day] = s.split('-').map(Number)
   return `${day} ${months[m - 1]} ${y}`
+}
+
+/** تاريخ قصير للخلفيات الرسمية (يوم/شهر/سنة) */
+export function fmtShortDate(d: string) {
+  const s = String(d || '').slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return ''
+  const [y, m, day] = s.split('-')
+  return `${day}/${m}/${y}`
 }
 
 /** رسالة واتساب للطالب/ولي الأمر مع رابط الشهادة */
