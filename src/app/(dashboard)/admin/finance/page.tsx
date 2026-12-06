@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { ReminderRow } from './ReminderRow'
 import { computeAndSyncDues } from '@/lib/dues-engine'
 import { serviceClient } from '@/lib/supabase/service'
-import { ResetDueButton } from './ResetDueButton'
+import ResetDueButton from './ResetDueButton'
 import { waLink } from '@/lib/whatsapp'
 
 const DUE_MSG = `السلام عليكم ورحمة الله وبركاته 🌷
@@ -30,7 +30,9 @@ export default async function FinanceReminderPage() {
   try {
     const { data } = await serviceClient().from('settings').select('value').eq('key', 'due_list_reset_at').maybeSingle()
     resetAt = String(data?.value || '').slice(0, 10)
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   const dueList = resetAt ? allDue.filter((s) => s.due_date && String(s.due_date).slice(0, 10) >= resetAt) : allDue
 
   const { data: reminders } = await supabase
@@ -77,11 +79,13 @@ export default async function FinanceReminderPage() {
       <div className="px-3 mb-3">
         <div className="card p-3 text-[11px] leading-relaxed" style={{ color: '#3f4944', background: '#e8f7f0' }}>
           يظهر الطالب بعد خلص حصص باقته بعد آخر دفعة. أول ما تتسجّل دفعة (من الإدارة أو الإشراف) بيتشال من
-          القائمة عند الطرفين معًا. المستحق اليدوي من «تعديل طالب» مش بيتمسح بفتح الصفحة دي.
+          القائمة عند الطرفين معًا.
         </div>
       </div>
 
-      <ResetDueButton />
+      <div className="px-3 mb-3">
+        <ResetDueButton />
+      </div>
 
       <main className="px-3 space-y-3">
         {dueList.map((s) => (
