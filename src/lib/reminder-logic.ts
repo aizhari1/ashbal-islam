@@ -50,9 +50,10 @@ function packagePrice(s: ReminderStudent): number {
 
 /**
  * يحسب من يجب تذكيرهم بالدفع:
- * - خلّصوا حصص الباقة بعد آخر دفعة
- * - أو عندهم متبقٍّ من دفعة جزئية
- * - + مستحق يدوي (manual_due) لو موجود
+ * - خلّصوا حصص الباقة بعد آخر دفعة → مستحق باقة جديدة
+ * - أو عندهم متبقٍّ من دفعة جزئية (due_after > 0)
+ * - المستحق اليدوي يُحسب فقط لو مفيش متبقٍّ من دفعة (عشان متتكررش الفلوس)
+ * - لو آخر دفعة سدّدت بالكامل (residual = 0) والحصص بعد الدفع أقل من الباقة → مش في القائمة
  */
 export function computeDueReminders(
   students: ReminderStudent[],
@@ -75,7 +76,7 @@ export function computeDueReminders(
       sessionsAfterPay = days.length
     }
 
-    const residual = Number(lp?.residual || 0)
+    const residual = Math.max(0, Number(lp?.residual || 0))
     let packagesOwed = 0
     let packageDue = false
     let dueDate = ''
@@ -84,7 +85,6 @@ export function computeDueReminders(
     if (size > 0 && sessionsAfterPay >= size) {
       packagesOwed = Math.floor(sessionsAfterPay / size)
       packageDue = packagesOwed > 0
-      // تاريخ استحقاق تقريبي: يوم آخر حصة في الباقة المكتملة
       const idx = size * packagesOwed - 1
       const after = lp?.day ? days.filter((d) => d > lp.day) : days
       dueDate = after[idx] || after[after.length - 1] || s.last_session_date || ''
@@ -92,7 +92,24 @@ export function computeDueReminders(
     }
 
     const price = packageDue ? packagePrice(s) * packagesOwed : 0
-    const manual = Math.max(0, Number(s.manual_due || 0))
+
+    /**
+     * المستحق اليدوي:
+     * - لو فيه متبقٍّ من دفعة جزئية → المتبقّي هو المصدر (متضيفش manual فوقه)
+     * - لو الباقة اتخلصت → سعر الباقة هو المصدر
+     * - يدوي بس لو مفيش باقة مستحقة ومفيش residual
+     */
+    const manualRaw = Math.max(0, Number(s.manual_due || 0))
+    const manual =
+      !packageDue && residual <= 0 ? manualRaw : 0
+
+    /**
+     * لو آخر دفعة سدّدت بالكامل ومش مكمّل باقة جديدة ومفيش يدوي فعّال → مش محتاج تذكير
+     */
+    if (lp && residual <= 0 && !packageDue && manual <= 0) {
+      continue
+    }
+
     const outstanding = price + residual + manual
     if (outstanding <= 0) continue
 
