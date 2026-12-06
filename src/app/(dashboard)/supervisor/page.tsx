@@ -23,9 +23,8 @@ export default async function SupervisorDashboard() {
   ])
 
   const menu = [
-    { href: '/supervisor/student-hub', icon: 'manage_search', title: 'بحث طالب وإجراء', desc: 'تقييم · حضور · نقل · عدّاد' },
+    { href: '/supervisor/student-hub', icon: 'manage_search', title: 'بحث طالب وإجراء', desc: 'تقييم · حضور · نقل' },
     { href: '/admin/today', icon: 'today', title: 'الحلقات والمواعيد', desc: 'جدول اليوم · تقييم · حضور' },
-    { href: '/admin/session-settle', icon: 'tune', title: 'حصص المعلم عند طالب', desc: 'إضافة / حذف عدّاد الحصص' },
     { href: '/supervisor/payment', icon: 'credit_card', title: 'تسجيل اشتراك', desc: 'إنستا · فودافون · بنكي' },
     { href: '/admin/students', icon: 'groups', title: 'إدارة شؤون الطلاب', desc: 'كل الطلاب · الحالة · التعديل' },
     { href: '/admin/students/new', icon: 'person_add', title: 'إضافة طالب', desc: 'جديد أو تجريبي' },

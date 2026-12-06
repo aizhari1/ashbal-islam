@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { requireStaff } from '@/lib/auth-guards'
 import { serviceClient } from '@/lib/supabase/service'
 import { SettleShell, type SettleStudent } from './SettleShell'
 
@@ -36,6 +38,9 @@ async function loadStudents(): Promise<SettleStudent[]> {
 }
 
 export default async function SessionSettlePage() {
+  const auth = await requireStaff()
+  if (!auth.ok || auth.role !== 'admin') redirect('/login')
+
   const students = await loadStudents()
 
   return (

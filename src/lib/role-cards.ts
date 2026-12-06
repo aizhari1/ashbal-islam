@@ -20,7 +20,6 @@ export const ROLE_CATALOG: Record<CardRole, CardMeta[]> = {
     { href: '/supervisor/student-hub', title: 'بحث طالب وإجراء' },
     { href: '/admin/certificates', title: 'شهادات التقدير' },
     { href: '/admin/today', title: 'الحلقات والمواعيد' },
-    { href: '/admin/session-settle', title: 'حصص المعلم عند طالب' },
     { href: '/supervisor/payment', title: 'تسجيل اشتراك (دفعة)' },
     { href: '/admin/finance', title: 'تذكير بالمستحقات' },
     { href: '/supervisor/my-evals', title: 'تقييماتي ونقاطي' },
