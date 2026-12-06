@@ -3,6 +3,7 @@ import { serviceClient } from '@/lib/supabase/service'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { CashboxForm } from './CashboxForm'
+import { ExpenseRow } from './ExpenseRow'
 import { currentMonthKey, monthBounds, monthLabelAr, todayKey } from '@/lib/dues'
 import { fetchAllRows, methodLabel } from '@/lib/fetch-all'
 
@@ -116,13 +117,15 @@ export default async function CashboxPage({ searchParams }: { searchParams: Prom
             const d = e.details as { amount?: number; category?: string; description?: string; month?: string }
             const mLabel = d?.month || todayKey(new Date(e.created_at)).slice(0, 7)
             return (
-              <div key={e.id} className="bg-white rounded-xl p-3 flex justify-between text-[13px] shadow-sm">
-                <div>
-                  <p className="font-semibold">{d?.category || 'مصروف'}</p>
-                  <p className="text-[11px] text-[#6f7974]">{d?.description || todayKey(new Date(e.created_at))} · {mLabel}</p>
-                </div>
-                <span className="font-bold text-[#ba1a1a]">-{Number(d?.amount || 0).toLocaleString('en-US')}</span>
-              </div>
+              <ExpenseRow
+                key={e.id}
+                id={e.id}
+                amount={Number(d?.amount || 0)}
+                category={d?.category || 'مصروف'}
+                description={d?.description || ''}
+                month={mLabel}
+                createdLabel={todayKey(new Date(e.created_at))}
+              />
             )
           })}
           {expenses.length === 0 && <p className="text-[12px] text-[#6f7974] bg-white rounded-xl p-3">لا مصروفات في الشهر ده</p>}
