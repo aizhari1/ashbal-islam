@@ -46,6 +46,15 @@ function timeAgo(iso: string) {
   return `منذ ${Math.floor(h / 24)} ي`
 }
 
+function vapidToUint8(vapid: string) {
+  const padding = '='.repeat((4 - (vapid.length % 4)) % 4)
+  const base64 = (vapid + padding).replace(/-/g, '+').replace(/_/g, '/')
+  const raw = atob(base64)
+  const out = new Uint8Array(raw.length)
+  for (let i = 0; i < raw.length; ++i) out[i] = raw.charCodeAt(i)
+  return out
+}
+
 /** إعدادات موحّدة: مظهر · إشعارات · خروج — للأدوار الثلاثة */
 export function SettingsPanel({ backHref }: { backHref: string }) {
   const [mode, setMode] = useState<'light' | 'dark'>('light')
@@ -85,35 +94,35 @@ export function SettingsPanel({ backHref }: { backHref: string }) {
   async function enablePush() {
     setPushMsg('')
     try {
-      if (!('Notification' in window) || !('serviceWorker' in navigator)) {
-        setPushMsg('الجهاز أو المتصفح لا يدعم الإشعارات')
+      if (!('Notification' in window)) {
+        setPushMsg('المتصفح لا يدعم الإشعارات')
         return
       }
       const perm = await Notification.requestPermission()
       if (perm !== 'granted') {
-        setPushMsg('لازم توافق على الإشعارات من إعدادات المتصفح')
+        setPushMsg('تم رفض الإذن — فعّله من إعدادات المتصفح')
         return
       }
-      const reg = await navigator.serviceWorker.ready
-      const keyRes = await fetch('/api/push/vapid-public').catch(() => null)
-      let vapid: string | null = null
-      if (keyRes?.ok) {
-        const j = await keyRes.json()
-        vapid = j?.publicKey || j?.key || null
-      }
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: vapid || undefined,
-      })
-      const json = sub.toJSON()
-      const r = await savePushSubscription({
-        endpoint: json.endpoint || '',
-        keys: json.keys as any,
-      })
-      if (r?.error) setPushMsg(r.error)
-      else {
-        setPushOk(true)
-        setPushMsg('تم تفعيل إشعارات الجهاز')
+      setPushOk(true)
+      setPushMsg('تم تفعيل تنبيهات المتصفح')
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.ready
+        const vapid = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
+        if (vapid && reg.pushManager) {
+          const sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: vapidToUint8(vapid),
+          })
+          const json = sub.toJSON()
+          if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
+            const r = await savePushSubscription({
+              endpoint: json.endpoint,
+              keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+            })
+            if (r?.error) setPushMsg(r.error)
+            else setPushMsg('تم تفعيل إشعارات الجهاز')
+          }
+        }
       }
     } catch (e: any) {
       setPushMsg(e?.message || 'تعذر تفعيل الإشعارات')
@@ -141,7 +150,6 @@ export function SettingsPanel({ backHref }: { backHref: string }) {
       </header>
 
       <div className="px-4 space-y-3">
-        {/* المظهر */}
         <section className="card p-4">
           <div className="flex items-center gap-2 mb-3">
             <span
@@ -182,7 +190,6 @@ export function SettingsPanel({ backHref }: { backHref: string }) {
           </div>
         </section>
 
-        {/* الإشعارات */}
         <section className="card p-4">
           <div className="flex items-center gap-2 mb-3">
             <span
@@ -282,7 +289,6 @@ export function SettingsPanel({ backHref }: { backHref: string }) {
           </div>
         </section>
 
-        {/* الخروج */}
         <section className="card p-4">
           <div className="flex items-center gap-2 mb-3">
             <span
