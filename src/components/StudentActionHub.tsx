@@ -31,12 +31,16 @@ const ACTIONS = (role: 'admin' | 'supervisor', s: SearchStudent) => [
     title: 'تغيير المعلم / النقل',
     desc: 'تحويل لمعلم آخر',
   },
-  {
-    href: `/admin/session-settle?student=${s.id}`,
-    icon: 'tune',
-    title: 'حصص المعلم عند الطالب',
-    desc: 'إضافة / حذف عدّاد الحصص',
-  },
+  ...(role === 'admin'
+    ? [
+        {
+          href: `/admin/session-settle?student=${s.id}`,
+          icon: 'tune',
+          title: 'حصص المعلم عند الطالب',
+          desc: 'إضافة / حذف عدّاد الحصص',
+        },
+      ]
+    : []),
   {
     href: '/admin/teacher-absences',
     icon: 'event_busy',

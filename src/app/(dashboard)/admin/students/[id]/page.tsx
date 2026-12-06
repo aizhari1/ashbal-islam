@@ -13,6 +13,9 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
   } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
+  const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
+  const isAdmin = profile?.role === 'admin'
+
   const { data: student } = await supabase.from('students').select('*, teachers(id, name)').eq('id', id).single()
   if (!student) notFound()
 
@@ -115,13 +118,15 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
           >
             تسجيل دفعة
           </Link>
-          <Link
-            href={`/admin/session-settle`}
-            className="text-center py-2.5 text-[13px] font-bold rounded-xl bg-white col-span-2"
-            style={{ color: '#ba1a1a', border: '1px solid #e5efe8' }}
-          >
-            حصص المعلم عند الطالب (حذف/إضافة)
-          </Link>
+          {isAdmin && (
+            <Link
+              href={`/admin/session-settle?student=${student.id}`}
+              className="text-center py-2.5 text-[13px] font-bold rounded-xl bg-white col-span-2"
+              style={{ color: '#ba1a1a', border: '1px solid #e5efe8' }}
+            >
+              حصص المعلم عند الطالب (حذف/إضافة)
+            </Link>
+          )}
         </div>
 
         <StudentActions
