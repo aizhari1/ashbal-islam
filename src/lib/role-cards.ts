@@ -55,11 +55,9 @@ export const ROLE_CATALOG: Record<CardRole, CardMeta[]> = {
     { href: '/admin/cashbox', title: 'الصندوق' },
     { href: '/admin/fixed-schedule', title: 'المواعيد الثابتة' },
     { href: '/admin/families', title: 'العائلات' },
-    { href: '/admin/supervisors', title: 'المشرفون' },
-    { href: '/admin/teacher-eval', title: 'تقييم المعلمين' },
-    { href: '/admin/supervisor-eval', title: 'تقييم الإشراف' },
+    { href: '/admin/teacher-eval', title: 'تقييم المعلمين والإشراف' },
     { href: '/admin/subscriptions-log', title: 'سجل الاشتراكات' },
-    { href: '/admin/users', title: 'إدارة المستخدمين' },
+    { href: '/admin/users', title: 'المعلمون والمشرفون' },
     { href: '/admin/packages', title: 'باقات الاشتراك' },
   ],
 }
