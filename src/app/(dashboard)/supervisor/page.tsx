@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { currentMonthKey, monthLabelAr } from '@/lib/dues'
 import { getDuesSummary } from '@/lib/dues-engine'
 import { MonthSwitcher } from '@/components/MonthSwitcher'
-import { LogoutButton } from '@/components/LogoutButton'
 
 export const dynamic = 'force-dynamic'
 
@@ -44,15 +43,13 @@ export default async function SupervisorDashboard({
   const menu = [
     { href: '/admin/certificates', icon: 'workspace_premium', title: 'شهادات التقدير', desc: 'قوالب متعددة · تُرسل للطالب واتساب', color: '#755b1b' },
     { href: '/admin/today', icon: 'today', title: 'الحلقات والمواعيد', desc: 'جدول اليوم · تعديل المواعيد · تقييم الحصة · الحضور · غيابات المعلمين', color: '#176b52' },
-    { href: '/admin/session-settle', icon: 'rule', title: 'حصص المعلم عند طالب', desc: 'تبويب مستقل · حذف غلط · إضافة منسية', color: '#ba1a1a' },
     { href: '/supervisor/payment', icon: 'credit_card', title: 'تسجيل اشتراك (دفعة)', desc: 'إنستا · فودافون · بنكي', color: '#c5a45d' },
     { href: '/admin/finance', icon: 'notifications_active', title: 'تذكير بالمستحقات', desc: 'تقرير المالي وتذكير بالدفع', color: '#ba1a1a' },
-    { href: '/supervisor/my-evals', icon: 'star', title: 'تقييماتي ونقاطي', desc: 'نقاط الشهر وتقييم الإدارة', color: '#c5a45d' },
-    { href: '/admin/notes', icon: 'edit_note', title: 'ملاحظة للإدارة', desc: 'مشكلة أو بلاغ سريع', color: '#3d665a' },
+    { href: '/supervisor/ratings', icon: 'star', title: 'التقييمات', desc: 'تقييم الإدارة · أولياء الأمور · تقييم المعلمين', color: '#c5a45d' },
+    { href: '/supervisor/chat', icon: 'forum', title: 'تواصل مع الإدارة', desc: 'إرسال واستقبال الردود', color: '#3d665a' },
     { href: '/admin/subscriptions-log', icon: 'receipt_long', title: 'سجل الاشتراكات', desc: 'كل الدفعات المسجّلة', color: '#176b52' },
     { href: '/admin/students', icon: 'groups', title: 'إدارة شؤون الطلاب', desc: 'كل الطلاب · الحالة · التعديل · النقل · التجريبي', color: '#176b52' },
-    { href: '/admin/students/new', icon: 'person_add', title: 'إضافة طالب', desc: 'اختار: تجريبي أو مشترك فعلي', color: '#176b52' },
-    { href: '/admin/evaluations', icon: 'rate_review', title: 'تقييمات أولياء الأمور', desc: 'عرض التقييمات', color: '#c5a45d' },
+    { href: '/supervisor/settings', icon: 'settings', title: 'الإعدادات', desc: 'وضع ليلي · إشعارات · خروج', color: '#3d665a' },
   ]
 
   return (
@@ -73,16 +70,14 @@ export default async function SupervisorDashboard({
             </h1>
           </div>
         </div>
-        <LogoutButton compact label="خروج" />
+        <Link href="/supervisor/settings" className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm" aria-label="الإعدادات">
+          <span className="material-symbols-outlined text-[20px]" style={{ color: '#176b52' }}>settings</span>
+        </Link>
       </header>
 
-      <div className="px-4 mt-2 mb-4">
-        <div className="card p-4" style={{ background: 'linear-gradient(135deg, #176b52, #00513c)', border: 'none' }}>
-          <p className="text-white text-[12px] opacity-80">مرحباً</p>
-          <h2 className="text-white text-[18px] font-bold">{profile?.full_name || 'مشرف'}</h2>
-          {profile?.code && <p className="text-white text-[11px] opacity-70 mt-0.5">كود: {profile.code}</p>}
-        </div>
-      </div>
+      <p className="px-5 mb-3 text-[12px]" style={{ color: '#6f7974' }}>
+        {profile?.full_name || 'مشرف'}{profile?.code ? ` · كود ${profile.code}` : ''}
+      </p>
 
       <div className="px-4 mb-4">
         <div className="card p-4">
@@ -150,13 +145,6 @@ export default async function SupervisorDashboard({
         >
           مواعيد حلقات اليوم
         </Link>
-        <Link
-          href="/admin/session-settle"
-          className="block rounded-2xl px-4 py-3 text-center font-bold text-[14px] text-white"
-          style={{ background: '#ba1a1a' }}
-        >
-          حصص المعلم عند طالب
-        </Link>
       </div>
 
       <div className="px-4">
@@ -179,10 +167,6 @@ export default async function SupervisorDashboard({
             </Link>
           ))}
         </div>
-      </div>
-
-      <div className="px-4 mt-4 mb-6">
-        <LogoutButton />
       </div>
 
       <nav className="bottom-nav">
