@@ -32,7 +32,7 @@ export default async function SupervisorDashboard() {
     { href: '/admin/certificates', icon: 'workspace_premium', title: 'شهادات التقدير', desc: 'قوالب · واتساب' },
     { href: '/admin/finance', icon: 'notifications_active', title: 'تذكير بالمستحقات', desc: 'تقرير المالي والدفع' },
     { href: '/supervisor/ratings', icon: 'star', title: 'التقييمات', desc: 'إدارة · أولياء · معلمين' },
-    { href: '/supervisor/chat', icon: 'forum', title: 'تواصل مع الإدارة', desc: 'إرسال واستقبال' },
+    { href: '/supervisor/chat', icon: 'forum', title: 'التواصل', desc: 'إرسال واستقبال مع الإدارة' },
     { href: '/admin/subscriptions-log', icon: 'receipt_long', title: 'سجل الاشتراكات', desc: 'كل الدفعات' },
     { href: '/supervisor/settings', icon: 'settings', title: 'الإعدادات', desc: 'وضع ليلي · خروج' },
   ]
@@ -71,7 +71,6 @@ export default async function SupervisorDashboard() {
         </Link>
       </header>
 
-      {/* ترحيب بسيط زي المعلم */}
       <div className="px-4 mb-4">
         <div className="rounded-2xl px-4 py-4 text-white" style={{ background: '#176b52' }}>
           <p className="text-[12px] opacity-90">مرحباً</p>
@@ -82,7 +81,6 @@ export default async function SupervisorDashboard() {
         </div>
       </div>
 
-      {/* أرقام سريعة فقط */}
       <div className="px-4 grid grid-cols-4 gap-2 mb-4">
         {[
           { label: 'نشط', value: active ?? 0, color: '#176b52' },
