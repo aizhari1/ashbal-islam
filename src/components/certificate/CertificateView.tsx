@@ -7,6 +7,8 @@ import { BRAND, OFFICIAL_BG, fmtArabicDate, fmtShortDate, subtitleFor } from '@/
 export const CERT_W = 1123
 export const CERT_H = 794
 
+const SEAL_URL = 'https://bmemllsjduxlqmwnpfya.supabase.co/storage/v1/object/public/certificates/seal.png?v=1'
+
 const NAME_COLOR: Record<string, string> = {
   ashbal_green: '#8a6a1a',
   ashbal_blue: '#1a4a9a',
@@ -14,15 +16,65 @@ const NAME_COLOR: Record<string, string> = {
   ashbal_turquoise: '#b07a20',
 }
 
-/** مواضع الاسم والتاريخ لكل قالب رسمي (نسب مئوية من أبعاد الشهادة) */
-const LAYOUT: Record<string, { nameTop: string; nameSize: number; dateBottom: string; dateLeft: string; dateWidth: string }> = {
-  ashbal_green: { nameTop: '40%', nameSize: 44, dateBottom: '11.5%', dateLeft: '9%', dateWidth: '20%' },
-  ashbal_blue: { nameTop: '41%', nameSize: 44, dateBottom: '11.5%', dateLeft: '9%', dateWidth: '20%' },
-  ashbal_burgundy: { nameTop: '42%', nameSize: 44, dateBottom: '11.5%', dateLeft: '9%', dateWidth: '20%' },
-  ashbal_turquoise: { nameTop: '39%', nameSize: 44, dateBottom: '15%', dateLeft: '36%', dateWidth: '28%' },
+/** مواضع الاسم / التاريخ / الختم لكل قالب رسمي */
+const LAYOUT: Record<
+  string,
+  {
+    nameTop: string
+    nameSize: number
+    /** خانة التاريخ في القالب */
+    dateBottom: string
+    dateLeft: string
+    dateWidth: string
+    /** موضع الختم */
+    sealBottom: string
+    sealRight: string
+    sealSize: number
+  }
+> = {
+  ashbal_green: {
+    nameTop: '40%',
+    nameSize: 44,
+    dateBottom: '11.2%',
+    dateLeft: '8%',
+    dateWidth: '22%',
+    sealBottom: '8%',
+    sealRight: '18%',
+    sealSize: 110,
+  },
+  ashbal_blue: {
+    nameTop: '41%',
+    nameSize: 44,
+    dateBottom: '11.2%',
+    dateLeft: '8%',
+    dateWidth: '22%',
+    sealBottom: '8%',
+    sealRight: '18%',
+    sealSize: 110,
+  },
+  ashbal_burgundy: {
+    nameTop: '42%',
+    nameSize: 44,
+    dateBottom: '11.2%',
+    dateLeft: '8%',
+    dateWidth: '22%',
+    sealBottom: '8%',
+    sealRight: '18%',
+    sealSize: 110,
+  },
+  ashbal_turquoise: {
+    nameTop: '39%',
+    nameSize: 44,
+    dateBottom: '14.5%',
+    dateLeft: '34%',
+    dateWidth: '32%',
+    sealBottom: '7%',
+    sealRight: '12%',
+    sealSize: 100,
+  },
 }
 
-/** شهادة رسمية بالخلفية الفاضية — الاسم والتاريخ فقط فوق الفراغ */
+/** شهادة رسمية: خلفية فاضية + اسم + تاريخ على الخانة + ختم */
 function OfficialCard({ data }: { data: CertificateData }) {
   const bg = OFFICIAL_BG[data.template]
   const nameColor = NAME_COLOR[data.template] || '#6b4208'
@@ -66,7 +118,7 @@ function OfficialCard({ data }: { data: CertificateData }) {
         </div>
       )}
 
-      {/* التاريخ فوق الخط السفلي */}
+      {/* التاريخ داخل خانة التاريخ في القالب */}
       {date && (
         <div
           style={{
@@ -76,15 +128,34 @@ function OfficialCard({ data }: { data: CertificateData }) {
             width: lay.dateWidth,
             textAlign: 'center',
             fontFamily: 'Amiri, serif',
-            fontSize: 20,
+            fontSize: 22,
             fontWeight: 700,
-            color: '#3d2b0a',
+            color: '#2a2210',
             zIndex: 2,
+            letterSpacing: 1,
           }}
         >
           {date}
         </div>
       )}
+
+      {/* ختم الأكاديمية بجانب توقيع المدير */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={SEAL_URL}
+        alt=""
+        crossOrigin="anonymous"
+        style={{
+          position: 'absolute',
+          bottom: lay.sealBottom,
+          right: lay.sealRight,
+          width: lay.sealSize,
+          height: lay.sealSize,
+          objectFit: 'contain',
+          zIndex: 3,
+          opacity: 0.92,
+        }}
+      />
     </div>
   )
 }
@@ -166,11 +237,11 @@ function Seal({ color }: { color: string }) {
   return ok ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src="/logo.jpg"
+      src={SEAL_URL}
       alt=""
       crossOrigin="anonymous"
       onError={() => setOk(false)}
-      style={{ width: 88, height: 88, objectFit: 'cover', borderRadius: '50%', border: `3px solid ${color}`, background: '#fff' }}
+      style={{ width: 88, height: 88, objectFit: 'contain' }}
     />
   ) : (
     <div
