@@ -41,6 +41,7 @@ export default async function TodayPage() {
   const status = new Map((done || []).map((a: any) => [a.student_id, a.status]))
   const finished = (entries || []).filter((e: any) => status.has(e.student_id)).length
   const back = role === 'supervisor' ? '/supervisor' : '/admin'
+  const hubBase = role === 'supervisor' ? '/supervisor/student-hub' : '/admin/student-hub'
 
   return (
     <div className="min-h-dvh bg-[#eefdf6] max-w-lg mx-auto pb-12">
@@ -57,13 +58,13 @@ export default async function TodayPage() {
       </header>
       <main className="px-4 space-y-2">
         <p className="text-[12px]" style={{ color: '#6f7974' }}>
-          {entries?.length || 0} حصة مجدولة · {finished} اتسجّل لها حضور/غياب
+          {entries?.length || 0} حصة مجدولة · {finished} اتسجّل لها حضور/غياب · اضغط على الطالب لفتح إجراءاته
         </p>
         {(entries || []).map((e: any) => {
           const st = status.get(e.student_id)
           const zoom = zoomOf(e.notes)
-          return (
-            <div key={e.id} className="card p-3 text-[13px]">
+          const inner = (
+            <>
               <div className="flex justify-between">
                 <p className="font-bold">{e.students?.name || '—'}</p>
                 <span className="font-bold" style={{ color: '#176b52' }} dir="ltr">
@@ -74,6 +75,17 @@ export default async function TodayPage() {
                 {e.teachers?.name || 'بدون معلم'} · {e.duration_minutes || 30} دقيقة
                 {e.students?.code ? ` · ${e.students.code}` : ''}
               </p>
+            </>
+          )
+          return (
+            <div key={e.id} className="card p-3 text-[13px]">
+              {e.student_id ? (
+                <Link href={`${hubBase}?student=${e.student_id}`} className="block">
+                  {inner}
+                </Link>
+              ) : (
+                inner
+              )}
               <div className="flex items-center justify-between mt-1">
                 {st ? (
                   <span className={st === 'حاضر' || st === 'متأخر' ? 'badge-ok' : 'badge-err'}>{st}</span>
@@ -96,15 +108,6 @@ export default async function TodayPage() {
         )}
         <Link href="/admin/fixed-schedule" className="btn-primary block text-center py-2.5 mt-2 text-[13px]">
           تعديل المواعيد الثابتة
-        </Link>
-        <Link href="/admin/session-eval" className="block text-center py-2 text-[13px] font-bold" style={{ color: '#755b1b' }}>
-          تقييم حصة المعلم
-        </Link>
-        <Link href="/admin/schedule" className="block text-center py-2 text-[13px] font-bold" style={{ color: '#176b52' }}>
-          الحضور والتحضير (أرشيف الحصص)
-        </Link>
-        <Link href="/admin/teacher-absences" className="block text-center py-2 text-[13px] font-bold" style={{ color: '#b45309' }}>
-          تسجيل غياب معلم
         </Link>
       </main>
     </div>
