@@ -12,8 +12,12 @@ export function normalizePhone(phone: string | null | undefined): string {
   return p.length >= 11 && p.length <= 15 ? p : ''
 }
 
-/** رابط واتساب برقم مُطبَّع، أو بدون رقم (يختار المرسِل الشخص) لو الرقم مش صالح */
+/**
+ * رابط واتساب برقم مُطبَّع.
+ * بنستخدم wa.me عشان Chrome على الموبايل ما يحوّلش لـ whatsapp:// ويفشل بـ ERR_UNKNOWN_URL_SCHEME.
+ */
 export function waLink(phone: string | null | undefined, text: string) {
   const p = normalizePhone(phone)
-  return p ? `https://api.whatsapp.com/send?phone=${p}&text=${encodeURIComponent(text)}` : `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`
+  const q = encodeURIComponent(text || '')
+  return p ? `https://wa.me/${p}?text=${q}` : `https://wa.me/?text=${q}`
 }
