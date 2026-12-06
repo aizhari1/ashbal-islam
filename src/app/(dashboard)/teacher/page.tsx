@@ -1,7 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { filterCardsForRole } from '@/lib/role-cards'
 import { redirect } from 'next/navigation'
-import { LogoutButton } from '@/components/LogoutButton'
 import Link from 'next/link'
 import { currentMonthKey, monthBounds, monthLabelAr } from '@/lib/dues'
 import { resolveTeacherForUser } from '@/lib/resolve-teacher'
@@ -107,11 +106,9 @@ export default async function TeacherDashboard() {
           </div>
           <div className="flex items-center gap-2">
             <NotificationBell />
-            <LogoutButton
-              compact
-              label="خروج"
-              className="text-[12px] font-bold px-3 py-1.5 rounded-full bg-white text-[#ba1a1a]"
-            />
+            <a href="/teacher/settings" aria-label="الإعدادات" className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center">
+              <span className="material-symbols-outlined text-white text-[20px]">settings</span>
+            </a>
           </div>
         </div>
         <div className="grid grid-cols-3 text-center text-white">
