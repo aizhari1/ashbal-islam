@@ -41,7 +41,6 @@ export default async function TodayPage() {
   const status = new Map((done || []).map((a: any) => [a.student_id, a.status]))
   const finished = (entries || []).filter((e: any) => status.has(e.student_id)).length
   const back = role === 'supervisor' ? '/supervisor' : '/admin'
-  const hubBase = role === 'supervisor' ? '/supervisor/student-hub' : '/admin/student-hub'
 
   return (
     <div className="min-h-dvh bg-[#eefdf6] max-w-lg mx-auto pb-12">
@@ -58,11 +57,14 @@ export default async function TodayPage() {
       </header>
       <main className="px-4 space-y-2">
         <p className="text-[12px]" style={{ color: '#6f7974' }}>
-          {entries?.length || 0} حصة مجدولة · {finished} اتسجّل لها حضور/غياب · اضغط على الطالب لفتح إجراءاته
+          {entries?.length || 0} حصة مجدولة · {finished} اتسجّل لها حضور/غياب
+          <br />
+          <b>اضغط على الطالب</b> → تقييم الحصة + تحضير/تغييب
         </p>
         {(entries || []).map((e: any) => {
           const st = status.get(e.student_id)
           const zoom = zoomOf(e.notes)
+          const href = e.student_id ? `/admin/session-desk?student=${e.student_id}` : null
           const inner = (
             <>
               <div className="flex justify-between">
@@ -79,8 +81,8 @@ export default async function TodayPage() {
           )
           return (
             <div key={e.id} className="card p-3 text-[13px]">
-              {e.student_id ? (
-                <Link href={`${hubBase}?student=${e.student_id}`} className="block">
+              {href ? (
+                <Link href={href} className="block">
                   {inner}
                 </Link>
               ) : (
@@ -93,7 +95,13 @@ export default async function TodayPage() {
                   <span className="badge-warn">لم تُسجَّل</span>
                 )}
                 {zoom && (
-                  <a href={zoom} target="_blank" rel="noreferrer" className="text-[12px] font-semibold" style={{ color: '#176b52' }}>
+                  <a
+                    href={zoom}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[12px] font-semibold"
+                    style={{ color: '#176b52' }}
+                  >
                     رابط الحلقة ↗
                   </a>
                 )}
