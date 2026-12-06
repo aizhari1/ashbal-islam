@@ -15,5 +15,5 @@ export function normalizePhone(phone: string | null | undefined): string {
 /** رابط واتساب برقم مُطبَّع، أو بدون رقم (يختار المرسِل الشخص) لو الرقم مش صالح */
 export function waLink(phone: string | null | undefined, text: string) {
   const p = normalizePhone(phone)
-  return p ? `https://wa.me/${p}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`
+  return p ? `https://api.whatsapp.com/send?phone=${p}&text=${encodeURIComponent(text)}` : `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`
 }
