@@ -3,13 +3,15 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { ChatBox } from '@/app/(dashboard)/admin/chat/ChatBox'
 
-export default async function TeacherChatPage() {
+export default async function SupervisorChatPage() {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
   const { data: profile } = await supabase.from('profiles').select('role, full_name').eq('id', user.id).single()
-  if (profile && profile.role !== "supervisor" && profile.role !== "admin") redirect('/login')
+  if (profile && profile.role !== 'supervisor' && profile.role !== 'admin') redirect('/login')
 
   const { data: admins } = await supabase
     .from('profiles')
@@ -39,14 +41,20 @@ export default async function TeacherChatPage() {
           <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
         </Link>
         <div className="flex-1">
-          <h1 className="text-[16px] font-bold" style={{ color: '#00513c' }}>محادثة الإدارة</h1>
-          <p className="text-[11px]" style={{ color: '#6f7974' }}>{admins?.[0]?.full_name || 'الإدارة'}</p>
+          <h1 className="text-[16px] font-bold" style={{ color: '#00513c' }}>
+            التواصل
+          </h1>
+          <p className="text-[11px]" style={{ color: '#6f7974' }}>
+            إرسال واستقبال مع {admins?.[0]?.full_name || 'الإدارة'}
+          </p>
         </div>
       </header>
 
       <div className="flex-1 overflow-y-auto px-3 space-y-2 pb-2">
         {messages.length === 0 && (
-          <p className="text-center text-[12px] py-8" style={{ color: '#6f7974' }}>لا رسائل بعد — اكتب رسالة للإدارة</p>
+          <p className="text-center text-[12px] py-8" style={{ color: '#6f7974' }}>
+            لا رسائل بعد — اكتب رسالة للإدارة
+          </p>
         )}
         {messages.map((m) => {
           const d = (m.details || {}) as any
