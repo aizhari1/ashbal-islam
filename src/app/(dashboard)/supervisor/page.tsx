@@ -1,18 +1,10 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { currentMonthKey, monthLabelAr } from '@/lib/dues'
-import { getDuesSummary } from '@/lib/dues-engine'
-import { MonthSwitcher } from '@/components/MonthSwitcher'
 
 export const dynamic = 'force-dynamic'
 
-export default async function SupervisorDashboard({
-  searchParams,
-}: {
-  searchParams: Promise<{ month?: string }>
-}) {
-  const sp = await searchParams
+export default async function SupervisorDashboard() {
   const supabase = await createClient()
   const {
     data: { user },
@@ -23,41 +15,39 @@ export default async function SupervisorDashboard({
 
   if (profile && !['supervisor', 'admin'].includes(profile.role || '')) redirect('/login')
 
-  const [{ count: active }, { count: paused }, { count: trial }, { count: scheduleCount }, summary] =
-    await Promise.all([
-      supabase.from('students').select('*', { count: 'exact', head: true }).eq('status', 'نشط'),
-      supabase.from('students').select('*', { count: 'exact', head: true }).eq('status', 'موقوف'),
-      supabase.from('students').select('*', { count: 'exact', head: true }).eq('status', 'تجريبي'),
-      supabase.from('schedule_entries').select('*', { count: 'exact', head: true }),
-      getDuesSummary(supabase, sp.month),
-    ])
-
-  const monthKey = summary.monthKey
-  const monthLabel = monthLabelAr(monthKey)
-  const isCurrentMonth = monthKey === currentMonthKey()
-  const collected = summary.collected
-  const dueTotal = summary.dueTotal
-  const dueCount = summary.dueCount
-  const duesList = summary.topDues
+  const [{ count: active }, { count: paused }, { count: trial }, { count: scheduleCount }] = await Promise.all([
+    supabase.from('students').select('*', { count: 'exact', head: true }).eq('status', 'نشط'),
+    supabase.from('students').select('*', { count: 'exact', head: true }).eq('status', 'موقوف'),
+    supabase.from('students').select('*', { count: 'exact', head: true }).eq('status', 'تجريبي'),
+    supabase.from('schedule_entries').select('*', { count: 'exact', head: true }),
+  ])
 
   const menu = [
-    { href: '/admin/certificates', icon: 'workspace_premium', title: 'شهادات التقدير', desc: 'قوالب متعددة · تُرسل للطالب واتساب', color: '#755b1b' },
-    { href: '/admin/today', icon: 'today', title: 'الحلقات والمواعيد', desc: 'جدول اليوم · تعديل المواعيد · تقييم الحصة · الحضور · غيابات المعلمين', color: '#176b52' },
-    { href: '/supervisor/payment', icon: 'credit_card', title: 'تسجيل اشتراك (دفعة)', desc: 'إنستا · فودافون · بنكي', color: '#c5a45d' },
-    { href: '/admin/finance', icon: 'notifications_active', title: 'تذكير بالمستحقات', desc: 'تقرير المالي وتذكير بالدفع', color: '#ba1a1a' },
-    { href: '/supervisor/ratings', icon: 'star', title: 'التقييمات', desc: 'تقييم الإدارة · أولياء الأمور · تقييم المعلمين', color: '#c5a45d' },
-    { href: '/supervisor/chat', icon: 'forum', title: 'تواصل مع الإدارة', desc: 'إرسال واستقبال الردود', color: '#3d665a' },
-    { href: '/admin/subscriptions-log', icon: 'receipt_long', title: 'سجل الاشتراكات', desc: 'كل الدفعات المسجّلة', color: '#176b52' },
-    { href: '/admin/students', icon: 'groups', title: 'إدارة شؤون الطلاب', desc: 'كل الطلاب · الحالة · التعديل · النقل · التجريبي', color: '#176b52' },
-    { href: '/supervisor/settings', icon: 'settings', title: 'الإعدادات', desc: 'وضع ليلي · إشعارات · خروج', color: '#3d665a' },
+    { href: '/supervisor/student-hub', icon: 'manage_search', title: 'بحث طالب وإجراء', desc: 'تقييم · حضور · نقل · عدّاد' },
+    { href: '/admin/today', icon: 'today', title: 'الحلقات والمواعيد', desc: 'جدول اليوم · تقييم · حضور' },
+    { href: '/admin/session-settle', icon: 'tune', title: 'حصص المعلم عند طالب', desc: 'إضافة / حذف عدّاد الحصص' },
+    { href: '/supervisor/payment', icon: 'credit_card', title: 'تسجيل اشتراك', desc: 'إنستا · فودافون · بنكي' },
+    { href: '/admin/students', icon: 'groups', title: 'إدارة شؤون الطلاب', desc: 'كل الطلاب · الحالة · التعديل' },
+    { href: '/admin/students/new', icon: 'person_add', title: 'إضافة طالب', desc: 'جديد أو تجريبي' },
+    { href: '/admin/certificates', icon: 'workspace_premium', title: 'شهادات التقدير', desc: 'قوالب · واتساب' },
+    { href: '/admin/finance', icon: 'notifications_active', title: 'تذكير بالمستحقات', desc: 'تقرير المالي والدفع' },
+    { href: '/supervisor/ratings', icon: 'star', title: 'التقييمات', desc: 'إدارة · أولياء · معلمين' },
+    { href: '/supervisor/chat', icon: 'forum', title: 'تواصل مع الإدارة', desc: 'إرسال واستقبال' },
+    { href: '/admin/subscriptions-log', icon: 'receipt_long', title: 'سجل الاشتراكات', desc: 'كل الدفعات' },
+    { href: '/supervisor/settings', icon: 'settings', title: 'الإعدادات', desc: 'وضع ليلي · خروج' },
   ]
+
+  const name = profile?.full_name || 'مشرف'
 
   return (
     <div className="min-h-dvh max-w-lg mx-auto pb-24" style={{ background: '#eefdf6' }}>
       <header className="px-4 pt-4 pb-2 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background: '#176b52' }}>
-            <span className="material-symbols-outlined text-white text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>
+            <span
+              className="material-symbols-outlined text-white text-[20px]"
+              style={{ fontVariationSettings: "'FILL' 1" }}
+            >
               verified_user
             </span>
           </div>
@@ -70,55 +60,29 @@ export default async function SupervisorDashboard({
             </h1>
           </div>
         </div>
-        <Link href="/supervisor/settings" className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm" aria-label="الإعدادات">
-          <span className="material-symbols-outlined text-[20px]" style={{ color: '#176b52' }}>settings</span>
+        <Link
+          href="/supervisor/settings"
+          className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm"
+          aria-label="الإعدادات"
+        >
+          <span className="material-symbols-outlined text-[20px]" style={{ color: '#176b52' }}>
+            settings
+          </span>
         </Link>
       </header>
 
-      <p className="px-5 mb-3 text-[12px]" style={{ color: '#6f7974' }}>
-        {profile?.full_name || 'مشرف'}{profile?.code ? ` · كود ${profile.code}` : ''}
-      </p>
-
+      {/* ترحيب بسيط زي المعلم */}
       <div className="px-4 mb-4">
-        <div className="card p-4">
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <p className="text-[12px]" style={{ color: '#6f7974' }}>
-              {monthLabel} — نظرة سريعة{!isCurrentMonth ? ' (شهر سابق)' : ''}
-            </p>
-            <MonthSwitcher current={monthKey} basePath="/supervisor" />
-          </div>
-          <div className="grid grid-cols-2 gap-2 text-[13px]">
-            <div>
-              <span style={{ color: '#6f7974' }}>محصّل: </span>
-              <b style={{ color: '#176b52' }}>{collected.toLocaleString('ar-EG')} ج</b>
-            </div>
-            <div>
-              <span style={{ color: '#6f7974' }}>مستحق: </span>
-              <b style={{ color: '#ba1a1a' }}>
-                {dueTotal.toLocaleString('ar-EG')} ج ({dueCount})
-              </b>
-            </div>
-          </div>
-          {duesList.length > 0 && (
-            <div className="mt-3 space-y-1.5">
-              <p className="text-[11px] font-bold" style={{ color: '#3f4944' }}>
-                أعلى مستحقات
-              </p>
-              {duesList.map((s) => (
-                <Link
-                  key={s.id}
-                  href={`/supervisor/edit-student?id=${s.id}`}
-                  className="flex justify-between text-[12px] gap-2"
-                >
-                  <span className="truncate">{s.name}</span>
-                  <b style={{ color: '#ba1a1a' }}>{Number(s.amount_due).toLocaleString('ar-EG')}</b>
-                </Link>
-              ))}
-            </div>
-          )}
+        <div className="rounded-2xl px-4 py-4 text-white" style={{ background: '#176b52' }}>
+          <p className="text-[12px] opacity-90">مرحباً</p>
+          <p className="text-[18px] font-bold">{name}</p>
+          {profile?.code ? (
+            <p className="text-[11px] opacity-80 mt-0.5">كود: {profile.code}</p>
+          ) : null}
         </div>
       </div>
 
+      {/* أرقام سريعة فقط */}
       <div className="px-4 grid grid-cols-4 gap-2 mb-4">
         {[
           { label: 'نشط', value: active ?? 0, color: '#176b52' },
@@ -137,7 +101,7 @@ export default async function SupervisorDashboard({
         ))}
       </div>
 
-      <div className="px-4 mb-3 space-y-2">
+      <div className="px-4 mb-3">
         <Link
           href="/admin/today"
           className="block rounded-2xl px-4 py-3 text-center font-bold text-[14px] text-white"
@@ -153,10 +117,10 @@ export default async function SupervisorDashboard({
         </h3>
         <div className="grid grid-cols-2 gap-2.5">
           {menu.map((m) => (
-            <Link key={m.title} href={m.href} className="card p-3.5 flex flex-col gap-1.5 min-h-[108px]">
+            <Link key={m.title} href={m.href} className="card p-3.5 flex flex-col gap-1.5 min-h-[100px]">
               <span
                 className="w-9 h-9 rounded-xl flex items-center justify-center material-symbols-outlined text-[20px]"
-                style={{ background: '#e8f7f0', color: m.color }}
+                style={{ background: '#e8f7f0', color: '#176b52' }}
               >
                 {m.icon}
               </span>
