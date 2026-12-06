@@ -61,3 +61,18 @@ export async function saveContactStatus(formData: FormData) {
   revalidatePath('/admin/finance')
   return { success: true }
 }
+
+/** تصفير قائمة «محتاجين تذكير بالدفع»: يخفي اللي استحقاقهم قبل اليوم، ويظهر فقط اللي يكمّل باقته بعد كده */
+export async function resetDueList() {
+  const auth = await requireStaff()
+  if (!auth.ok) return { error: auth.error || 'للإدارة والإشراف فقط' }
+  const { serviceClient } = await import('@/lib/supabase/service')
+  const { cairoToday } = await import('@/lib/student-tenure')
+  const today = cairoToday()
+  const { error } = await serviceClient()
+    .from('settings')
+    .upsert({ key: 'due_list_reset_at', value: today, updated_at: new Date().toISOString() }, { onConflict: 'key' })
+  if (error) return { error: error.message }
+  revalidatePath('/admin/finance')
+  return { success: true }
+}
