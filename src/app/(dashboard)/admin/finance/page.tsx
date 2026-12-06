@@ -5,6 +5,7 @@ import { ReminderRow } from './ReminderRow'
 import { computeAndSyncDues } from '@/lib/dues-engine'
 import { serviceClient } from '@/lib/supabase/service'
 import { ResetDueButton } from './ResetDueButton'
+import { waLink } from '@/lib/whatsapp'
 
 const DUE_MSG = `السلام عليكم ورحمة الله وبركاته 🌷
 أهلًا بحضرتكم، نشكركم على ثقتكم بأكاديمية أشبال الإسلام وعلى متابعتكم الكريمة.
@@ -12,17 +13,6 @@ const DUE_MSG = `السلام عليكم ورحمة الله وبركاته 🌷
 إن رغبتم في تجديد الاشتراك فيُرجى التواصل معنا لتنسيق ذلك في الوقت الذي يناسبكم، وإن كان قد تم السداد فنعتذر عن الإزعاج ونرجو إفادتنا.
 جزاكم الله خيرًا ✨
 أكاديمية أشبال الإسلام`
-
-function toWhatsApp(phone: string | null): string {
-  if (!phone) return ''
-  let p = phone.replace(/[^\d+]/g, '')
-  if (!p) return ''
-  if (p.startsWith('00')) p = p.slice(2)
-  if (p.startsWith('+')) p = p.slice(1)
-  if (p.startsWith('0') && p.length >= 10) p = '20' + p.slice(1)
-  if (!p.startsWith('20') && p.length <= 11) p = '20' + p
-  return `https://api.whatsapp.com/send?phone=${p}&text=${encodeURIComponent(DUE_MSG)}`
-}
 
 export default async function FinanceReminderPage() {
   const supabase = await createClient()
@@ -108,7 +98,7 @@ export default async function FinanceReminderPage() {
               teacher: s.teacher_name,
               reminded_at: lastReminder[s.id] || '',
               contact_status: lastContact[s.id] || 'لم يتم الاتصال',
-              wa: toWhatsApp(s.phone),
+              wa: waLink(s.phone, DUE_MSG),
               reason: s.reason,
             }}
           />
