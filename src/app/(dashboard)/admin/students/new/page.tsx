@@ -23,6 +23,8 @@ const money = (n: number) =>
 
 export default function NewStudentPage() {
   const router = useRouter()
+  // null = شاشة الاختيار الأولى (جديد / تجريبي)
+  const [kind, setKind] = useState<'new' | 'trial' | null>(null)
   const [step, setStep] = useState(1)
   const [teachers, setTeachers] = useState<Teacher[]>([])
   const [packages, setPackages] = useState<Pkg[]>([])
@@ -44,6 +46,8 @@ export default function NewStudentPage() {
     package_id: '',
   })
 
+  const isTrial = kind === 'trial'
+
   useEffect(() => {
     const sb = createClient()
     sb.from('teachers')
@@ -58,11 +62,34 @@ export default function NewStudentPage() {
       .then(({ data }) => setPackages((data as Pkg[]) ?? []))
   }, [])
 
+  // عند اختيار تجريبي: ثبّت الحالة والاشتراك
+  useEffect(() => {
+    if (kind === 'trial') {
+      setForm((f) => ({
+        ...f,
+        status: 'تجريبي',
+        subscription_type: 'تجريبي',
+        package_id: '',
+        monthly_sessions: f.monthly_sessions || '1',
+        price_per_session: f.price_per_session || '0',
+        teacher_session_rate: f.teacher_session_rate || '0',
+      }))
+      setStep(1)
+    } else if (kind === 'new') {
+      setForm((f) => ({
+        ...f,
+        status: f.status === 'تجريبي' ? 'نشط' : f.status,
+        subscription_type: f.subscription_type === 'تجريبي' ? 'شهري' : f.subscription_type,
+      }))
+      setStep(1)
+    }
+  }, [kind])
+
   const pkg = packages.find((p) => p.id === form.package_id) || null
 
   function choosePackage(id: string) {
     if (!id) {
-      setForm((f) => ({ ...f, package_id: '', subscription_type: 'شهري' }))
+      setForm((f) => ({ ...f, package_id: '', subscription_type: isTrial ? 'تجريبي' : 'شهري' }))
       return
     }
     const p = packages.find((x) => x.id === id)
@@ -99,16 +126,21 @@ export default function NewStudentPage() {
 
   function submit() {
     setError('')
-    if (!(Number(form.teacher_session_rate) > 0)) {
+    if (!isTrial && !(Number(form.teacher_session_rate) > 0)) {
       setError('اكتب سعر الحصة للمعلم (أكبر من صفر)')
       return
     }
-    if (!pkg && !(Number(form.price_per_session) > 0)) {
+    if (!isTrial && !pkg && !(Number(form.price_per_session) > 0)) {
       setError('اكتب سعر الحصة على ولي الأمر أو اختَر باقة')
       return
     }
     const fd = new FormData()
-    Object.entries(form).forEach(([k, v]) => fd.set(k, v))
+    const payload = {
+      ...form,
+      status: isTrial ? 'تجريبي' : form.status,
+      subscription_type: isTrial ? 'تجريبي' : form.subscription_type,
+    }
+    Object.entries(payload).forEach(([k, v]) => fd.set(k, v))
     startTransition(async () => {
       const res = await addStudent(fd)
       if (res.error) setError(res.error)
@@ -116,16 +148,82 @@ export default function NewStudentPage() {
     })
   }
 
+  // ——— شاشة الاختيار الأولى ———
+  if (kind === null) {
+    return (
+      <div className="min-h-dvh bg-[#eefdf6] max-w-lg mx-auto">
+        <header className="px-4 py-3 flex items-center gap-3">
+          <Link
+            href="/admin/students"
+            className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm"
+          >
+            <span className="material-symbols-outlined">arrow_forward</span>
+          </Link>
+          <h1 className="text-[16px] font-bold">إضافة طالب</h1>
+        </header>
+        <main className="px-4 pt-6 space-y-3">
+          <p className="text-[13px] text-center" style={{ color: '#6f7974' }}>
+            اختَر نوع الإضافة
+          </p>
+          <button
+            type="button"
+            onClick={() => setKind('new')}
+            className="w-full bg-white rounded-2xl p-5 text-right shadow-sm border-2 border-transparent hover:border-[#176b52] transition"
+          >
+            <div className="flex items-center gap-3">
+              <span
+                className="w-12 h-12 rounded-xl flex items-center justify-center material-symbols-outlined text-[28px]"
+                style={{ background: '#e8f7f0', color: '#176b52' }}
+              >
+                person_add
+              </span>
+              <div>
+                <p className="text-[15px] font-bold">طالب جديد</p>
+                <p className="text-[12px]" style={{ color: '#6f7974' }}>
+                  اشتراك عادي · باقة · تسعير كامل
+                </p>
+              </div>
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => setKind('trial')}
+            className="w-full bg-white rounded-2xl p-5 text-right shadow-sm border-2 border-transparent hover:border-[#755b1b] transition"
+          >
+            <div className="flex items-center gap-3">
+              <span
+                className="w-12 h-12 rounded-xl flex items-center justify-center material-symbols-outlined text-[28px]"
+                style={{ background: '#fff4d6', color: '#755b1b' }}
+              >
+                science
+              </span>
+              <div>
+                <p className="text-[15px] font-bold">طالب تجريبي</p>
+                <p className="text-[12px]" style={{ color: '#6f7974' }}>
+                  حصة تجربة · بدون باقة إلزامية
+                </p>
+              </div>
+            </div>
+          </button>
+        </main>
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-dvh bg-[#eefdf6] max-w-lg mx-auto">
       <header className="px-4 py-3 flex items-center gap-3">
-        <Link
-          href="/admin/students"
+        <button
+          type="button"
+          onClick={() => {
+            if (step > 1) setStep((s) => s - 1)
+            else setKind(null)
+          }}
           className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm"
         >
           <span className="material-symbols-outlined">arrow_forward</span>
-        </Link>
-        <h1 className="text-[16px] font-bold">إضافة طالب جديد</h1>
+        </button>
+        <h1 className="text-[16px] font-bold">{isTrial ? 'إضافة طالب تجريبي' : 'إضافة طالب جديد'}</h1>
       </header>
 
       <div className="px-4 flex gap-2 mb-4">
@@ -174,7 +272,7 @@ export default function NewStudentPage() {
 
         {step === 2 && (
           <div className="space-y-3">
-            <p className="text-[13px] font-bold text-[#176b52]">المعلم والباقة</p>
+            <p className="text-[13px] font-bold text-[#176b52]">المعلم{isTrial ? '' : ' والباقة'}</p>
             <div>
               <label className="text-[12px] text-[#6f7974] block mb-1">المعلم *</label>
               <select
@@ -191,49 +289,52 @@ export default function NewStudentPage() {
               </select>
             </div>
 
-            <div>
-              <label className="text-[12px] text-[#6f7974] block mb-1">الباقة</label>
-              <select
-                value={form.package_id}
-                onChange={(e) => choosePackage(e.target.value)}
-                className="w-full bg-white border border-[#e5efe8] rounded-xl px-4 py-3 text-[14px]"
-              >
-                <option value="">— بدون باقة / تخصيص يدوي —</option>
-                {packages.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} · {p.sessions_count} حصة · {money(Number(p.price))} {p.currency || 'EGP'}
-                  </option>
-                ))}
-              </select>
-              {pkg && (
-                <div
-                  className="mt-2 rounded-xl px-3 py-2.5 text-[12px] space-y-0.5"
-                  style={{ background: '#e8f7f0', border: '1px solid #cde8dc' }}
-                >
-                  <p>
-                    <b>سعر الباقة كامل:</b> {money(Number(pkg.price))} {pkg.currency || 'EGP'}
-                  </p>
-                  <p>
-                    <b>عدد الحصص:</b> {pkg.sessions_count}
-                  </p>
-                  <p>
-                    <b>سعر الحصة على ولي الأمر:</b> {money(perSession(pkg))} (الباقة ÷ الحصص)
-                  </p>
+            {!isTrial && (
+              <>
+                <div>
+                  <label className="text-[12px] text-[#6f7974] block mb-1">الباقة</label>
+                  <select
+                    value={form.package_id}
+                    onChange={(e) => choosePackage(e.target.value)}
+                    className="w-full bg-white border border-[#e5efe8] rounded-xl px-4 py-3 text-[14px]"
+                  >
+                    <option value="">— بدون باقة / تخصيص يدوي —</option>
+                    {packages.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} · {p.sessions_count} حصة · {money(Number(p.price))} {p.currency || 'EGP'}
+                      </option>
+                    ))}
+                  </select>
+                  {pkg && (
+                    <div
+                      className="mt-2 rounded-xl px-3 py-2.5 text-[12px] space-y-0.5"
+                      style={{ background: '#e8f7f0', border: '1px solid #cde8dc' }}
+                    >
+                      <p>
+                        <b>سعر الباقة كامل:</b> {money(Number(pkg.price))} {pkg.currency || 'EGP'}
+                      </p>
+                      <p>
+                        <b>عدد الحصص:</b> {pkg.sessions_count}
+                      </p>
+                      <p>
+                        <b>سعر الحصة على ولي الأمر:</b> {money(perSession(pkg))} (الباقة ÷ الحصص)
+                      </p>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
 
-            {!pkg && (
-              <select
-                value={form.subscription_type}
-                onChange={(e) => set('subscription_type', e.target.value)}
-                className="w-full bg-white border border-[#e5efe8] rounded-xl px-4 py-3 text-[14px]"
-              >
-                <option value="شهري">شهري</option>
-                <option value="باقة">باقة</option>
-                <option value="تجريبي">تجريبي</option>
-                <option value="حر">حر</option>
-              </select>
+                {!pkg && (
+                  <select
+                    value={form.subscription_type}
+                    onChange={(e) => set('subscription_type', e.target.value)}
+                    className="w-full bg-white border border-[#e5efe8] rounded-xl px-4 py-3 text-[14px]"
+                  >
+                    <option value="شهري">شهري</option>
+                    <option value="باقة">باقة</option>
+                    <option value="حر">حر</option>
+                  </select>
+                )}
+              </>
             )}
 
             <div className="grid grid-cols-2 gap-2">
@@ -243,17 +344,16 @@ export default function NewStudentPage() {
                   value={form.session_duration}
                   onChange={(e) => set('session_duration', e.target.value)}
                   type="number"
-                  
-                  className="w-full bg-white border border-[#e5efe8] rounded-xl px-4 py-3 text-[14px] disabled:opacity-60"
+                  className="w-full bg-white border border-[#e5efe8] rounded-xl px-4 py-3 text-[14px]"
                 />
               </div>
               <div>
-                <label className="text-[12px] text-[#6f7974]">عدد الحصص</label>
+                <label className="text-[12px] text-[#6f7974]">{isTrial ? 'عدد حصص التجربة' : 'عدد الحصص'}</label>
                 <input
                   value={form.monthly_sessions}
                   onChange={(e) => set('monthly_sessions', e.target.value)}
                   type="number"
-                  disabled={!!pkg}
+                  disabled={!!pkg && !isTrial}
                   className="w-full bg-white border border-[#e5efe8] rounded-xl px-4 py-3 text-[14px] disabled:opacity-60"
                 />
               </div>
@@ -265,7 +365,16 @@ export default function NewStudentPage() {
           <div className="space-y-3">
             <p className="text-[13px] font-bold text-[#176b52]">التسعير والحالة</p>
 
-            {pkg && (
+            {isTrial && (
+              <div
+                className="rounded-xl px-3 py-2.5 text-[12px]"
+                style={{ background: '#fff4d6', border: '1px solid #f0e0a8' }}
+              >
+                طالب تجريبي — الحالة تُحفظ كـ «تجريبي». التسعير اختياري.
+              </div>
+            )}
+
+            {pkg && !isTrial && (
               <div
                 className="rounded-xl px-3 py-2.5 text-[12px]"
                 style={{ background: '#e8f7f0', border: '1px solid #cde8dc' }}
@@ -291,16 +400,13 @@ export default function NewStudentPage() {
                   type="number"
                   min={0}
                   step="0.5"
-                  disabled={!!pkg}
+                  disabled={!!pkg && !isTrial}
                   className="w-full bg-white border border-[#e5efe8] rounded-xl px-4 py-3 text-[14px] disabled:opacity-60"
                 />
-                <p className="text-[11px] mt-1" style={{ color: '#6f7974' }}>
-                  {pkg ? 'من الباقة تلقائيًا (مستحقات = الحصص × السعر)' : 'للمستحقات والدفعات'}
-                </p>
               </div>
               <div>
                 <label className="text-[12px] font-bold block mb-1" style={{ color: '#176b52' }}>
-                  سعر الحصة للمعلم (ج) *
+                  سعر الحصة للمعلم (ج){isTrial ? '' : ' *'}
                 </label>
                 <input
                   value={form.teacher_session_rate}
@@ -311,35 +417,35 @@ export default function NewStudentPage() {
                   placeholder="مثال: 25"
                   className="w-full bg-white border border-[#e5efe8] rounded-xl px-4 py-3 text-[14px]"
                 />
-                <p className="text-[11px] mt-1" style={{ color: '#6f7974' }}>
-                  يُحسب منه راتب المعلم لكل حاضر/متأخر
-                </p>
               </div>
             </div>
 
-            <div>
-              <label className="text-[12px] text-[#6f7974] block mb-1">العملة</label>
+            {!isTrial && (
+              <div>
+                <label className="text-[12px] text-[#6f7974] block mb-1">العملة</label>
+                <select
+                  value={form.currency}
+                  onChange={(e) => set('currency', e.target.value)}
+                  disabled={!!pkg}
+                  className="w-full bg-white border border-[#e5efe8] rounded-xl px-4 py-3 text-[14px]"
+                >
+                  <option value="EGP">ج.م</option>
+                  <option value="SAR">ر.س</option>
+                  <option value="USD">USD</option>
+                </select>
+              </div>
+            )}
+
+            {!isTrial && (
               <select
-                value={form.currency}
-                onChange={(e) => set('currency', e.target.value)}
-                disabled={!!pkg}
+                value={form.status}
+                onChange={(e) => set('status', e.target.value)}
                 className="w-full bg-white border border-[#e5efe8] rounded-xl px-4 py-3 text-[14px]"
               >
-                <option value="EGP">ج.م</option>
-                <option value="SAR">ر.س</option>
-                <option value="USD">USD</option>
+                <option value="نشط">نشط</option>
+                <option value="موقوف">موقوف</option>
               </select>
-            </div>
-
-            <select
-              value={form.status}
-              onChange={(e) => set('status', e.target.value)}
-              className="w-full bg-white border border-[#e5efe8] rounded-xl px-4 py-3 text-[14px]"
-            >
-              <option value="نشط">نشط</option>
-              <option value="تجريبي">تجريبي</option>
-              <option value="موقوف">موقوف</option>
-            </select>
+            )}
 
             <div className="bg-white rounded-2xl p-4 text-[13px] space-y-1">
               <p>
@@ -349,18 +455,13 @@ export default function NewStudentPage() {
                 <b>المعلم:</b> {teachers.find((t) => t.id === form.teacher_id)?.name || '—'}
               </p>
               <p>
-                <b>الاشتراك:</b>{' '}
-                {pkg
-                  ? `${pkg.name} · ${money(Number(pkg.price))} ${form.currency}`
-                  : form.subscription_type}{' '}
-                · {form.monthly_sessions} حصة
+                <b>النوع:</b> {isTrial ? 'تجريبي' : pkg ? pkg.name : form.subscription_type}
               </p>
               <p>
-                <b>سعر الحصة على ولي الأمر:</b> {money(Number(form.price_per_session) || 0)}{' '}
-                {form.currency}
+                <b>سعر ولي الأمر:</b> {money(Number(form.price_per_session) || 0)} {form.currency}
               </p>
               <p>
-                <b>سعر الحصة للمعلم:</b> {form.teacher_session_rate || '—'} {form.currency}
+                <b>سعر المعلم:</b> {form.teacher_session_rate || '—'} {form.currency}
               </p>
             </div>
           </div>
@@ -393,7 +494,7 @@ export default function NewStudentPage() {
               disabled={isPending}
               className="flex-1 bg-[#176b52] text-white py-3 rounded-xl font-bold text-[14px] disabled:opacity-50"
             >
-              {isPending ? 'جاري الحفظ...' : 'حفظ الطالب'}
+              {isPending ? 'جاري الحفظ...' : isTrial ? 'حفظ الطالب التجريبي' : 'حفظ الطالب'}
             </button>
           )}
         </div>
