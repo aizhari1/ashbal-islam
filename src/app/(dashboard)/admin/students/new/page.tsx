@@ -23,7 +23,6 @@ const money = (n: number) =>
 
 export default function NewStudentPage() {
   const router = useRouter()
-  // null = شاشة الاختيار الأولى (جديد / تجريبي)
   const [kind, setKind] = useState<'new' | 'trial' | null>(null)
   const [step, setStep] = useState(1)
   const [teachers, setTeachers] = useState<Teacher[]>([])
@@ -62,7 +61,6 @@ export default function NewStudentPage() {
       .then(({ data }) => setPackages((data as Pkg[]) ?? []))
   }, [])
 
-  // عند اختيار تجريبي: ثبّت الحالة والاشتراك
   useEffect(() => {
     if (kind === 'trial') {
       setForm((f) => ({
@@ -148,7 +146,6 @@ export default function NewStudentPage() {
     })
   }
 
-  // ——— شاشة الاختيار الأولى ———
   if (kind === null) {
     return (
       <div className="min-h-dvh bg-[#eefdf6] max-w-lg mx-auto">
@@ -162,13 +159,18 @@ export default function NewStudentPage() {
           <h1 className="text-[16px] font-bold">إضافة طالب</h1>
         </header>
         <main className="px-4 pt-6 space-y-3">
-          <p className="text-[13px] text-center" style={{ color: '#6f7974' }}>
-            اختَر نوع الإضافة
+          <p className="text-[13px] text-center font-bold" style={{ color: '#00513c' }}>
+            أول خطوة: اختَر نوع الطالب
           </p>
+          <p className="text-[12px] text-center" style={{ color: '#6f7974' }}>
+            كل نوع له بياناته الخاصة — المشترك غير التجريبي
+          </p>
+
           <button
             type="button"
             onClick={() => setKind('new')}
-            className="w-full bg-white rounded-2xl p-5 text-right shadow-sm border-2 border-transparent hover:border-[#176b52] transition"
+            className="w-full bg-white rounded-2xl p-5 text-right shadow-sm"
+            style={{ border: '2px solid #cde8dc' }}
           >
             <div className="flex items-center gap-3">
               <span
@@ -178,17 +180,19 @@ export default function NewStudentPage() {
                 person_add
               </span>
               <div>
-                <p className="text-[15px] font-bold">طالب جديد</p>
+                <p className="text-[15px] font-bold">طالب مشترك (جديد)</p>
                 <p className="text-[12px]" style={{ color: '#6f7974' }}>
-                  اشتراك عادي · باقة · تسعير كامل
+                  اشتراك فعلي · باقة · أسعار · يظهر عند المعلم كمشترك
                 </p>
               </div>
             </div>
           </button>
+
           <button
             type="button"
             onClick={() => setKind('trial')}
-            className="w-full bg-white rounded-2xl p-5 text-right shadow-sm border-2 border-transparent hover:border-[#755b1b] transition"
+            className="w-full bg-white rounded-2xl p-5 text-right shadow-sm"
+            style={{ border: '2px solid #f0e0a8' }}
           >
             <div className="flex items-center gap-3">
               <span
@@ -200,7 +204,7 @@ export default function NewStudentPage() {
               <div>
                 <p className="text-[15px] font-bold">طالب تجريبي</p>
                 <p className="text-[12px]" style={{ color: '#6f7974' }}>
-                  حصة تجربة · بدون باقة إلزامية
+                  حصة تجربة فقط · بدون باقة · الحالة «تجريبي» تلقائيًا
                 </p>
               </div>
             </div>
@@ -223,7 +227,7 @@ export default function NewStudentPage() {
         >
           <span className="material-symbols-outlined">arrow_forward</span>
         </button>
-        <h1 className="text-[16px] font-bold">{isTrial ? 'إضافة طالب تجريبي' : 'إضافة طالب جديد'}</h1>
+        <h1 className="text-[16px] font-bold">{isTrial ? 'إضافة طالب تجريبي' : 'إضافة طالب مشترك'}</h1>
       </header>
 
       <div className="px-4 flex gap-2 mb-4">
@@ -363,14 +367,14 @@ export default function NewStudentPage() {
 
         {step === 3 && (
           <div className="space-y-3">
-            <p className="text-[13px] font-bold text-[#176b52]">التسعير والحالة</p>
+            <p className="text-[13px] font-bold text-[#176b52]">{isTrial ? 'مراجعة (تجريبي)' : 'التسعير والحالة'}</p>
 
             {isTrial && (
               <div
                 className="rounded-xl px-3 py-2.5 text-[12px]"
                 style={{ background: '#fff4d6', border: '1px solid #f0e0a8' }}
               >
-                طالب تجريبي — الحالة تُحفظ كـ «تجريبي». التسعير اختياري.
+                طالب تجريبي — الحالة تُحفظ «تجريبي» تلقائيًا. التسعير اختياري.
               </div>
             )}
 
@@ -494,7 +498,7 @@ export default function NewStudentPage() {
               disabled={isPending}
               className="flex-1 bg-[#176b52] text-white py-3 rounded-xl font-bold text-[14px] disabled:opacity-50"
             >
-              {isPending ? 'جاري الحفظ...' : isTrial ? 'حفظ الطالب التجريبي' : 'حفظ الطالب'}
+              {isPending ? 'جاري الحفظ...' : isTrial ? 'حفظ الطالب التجريبي' : 'حفظ الطالب المشترك'}
             </button>
           )}
         </div>
