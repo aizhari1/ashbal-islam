@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useTransition } from 'react'
+import { Suspense, useEffect, useState, useTransition } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
@@ -16,23 +16,19 @@ type Student = {
   teachers?: { id: string; name: string } | null
 }
 
-export default function SessionDeskPage() {
+function SessionDeskInner() {
   const sp = useSearchParams()
   const studentId = sp.get('student') || ''
   const [student, setStudent] = useState<Student | null>(null)
   const [loading, setLoading] = useState(true)
-  const [err, setErr] = useState('')
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [pending, start] = useTransition()
 
-  // تقييم
   const [camera, setCamera] = useState<'مفتوحة' | 'مغلقة' | 'جزئي'>('مفتوحة')
   const [performance, setPerformance] = useState(4)
   const [quality, setQuality] = useState(4)
   const [notes, setNotes] = useState('')
   const [sessionDate, setSessionDate] = useState(todayKey())
-
-  // حضور اليوم
   const [todayStatus, setTodayStatus] = useState<string | null>(null)
 
   useEffect(() => {
@@ -111,7 +107,7 @@ export default function SessionDeskPage() {
 
   if (!studentId) {
     return (
-      <div className="min-h-dvh max-w-lg mx-auto p-6" style={{ background: '#eefdf6' }}>
+      <div className="p-6">
         <p className="text-center text-[14px]" style={{ color: '#6f7974' }}>
           اختَر طالبًا من مواعيد اليوم
         </p>
@@ -124,17 +120,15 @@ export default function SessionDeskPage() {
 
   if (loading) {
     return (
-      <div className="min-h-dvh max-w-lg mx-auto p-6" style={{ background: '#eefdf6' }}>
-        <p className="text-center" style={{ color: '#6f7974' }}>
-          جاري التحميل...
-        </p>
-      </div>
+      <p className="text-center py-10" style={{ color: '#6f7974' }}>
+        جاري التحميل...
+      </p>
     )
   }
 
   if (!student) {
     return (
-      <div className="min-h-dvh max-w-lg mx-auto p-6" style={{ background: '#eefdf6' }}>
+      <div className="p-6">
         <p className="text-center text-[#ba1a1a]">الطالب غير موجود</p>
         <Link href="/admin/today" className="block text-center mt-3 font-bold" style={{ color: '#176b52' }}>
           رجوع
@@ -146,7 +140,7 @@ export default function SessionDeskPage() {
   const teacherName = student.teachers?.name || '—'
 
   return (
-    <div className="min-h-dvh max-w-lg mx-auto pb-24" style={{ background: '#eefdf6' }}>
+    <>
       <header className="px-4 py-3 flex items-center gap-3">
         <Link
           href="/admin/today"
@@ -176,11 +170,7 @@ export default function SessionDeskPage() {
             {msg.text}
           </p>
         )}
-        {err && (
-          <p className="text-center text-[13px] text-[#ba1a1a]">{err}</p>
-        )}
 
-        {/* تحضير / تغييب الطالب */}
         <section className="card p-4 space-y-2">
           <div className="flex items-center justify-between">
             <h2 className="text-[13px] font-bold">تحضير / تغييب الطالب</h2>
@@ -216,7 +206,6 @@ export default function SessionDeskPage() {
           </div>
         </section>
 
-        {/* تقييم الحصة */}
         <form onSubmit={submitEval} className="card p-4 space-y-3">
           <h2 className="text-[13px] font-bold">تقييم حصة المعلم</h2>
           <div>
@@ -283,7 +272,6 @@ export default function SessionDeskPage() {
           </button>
         </form>
 
-        {/* اختصارات */}
         <section className="space-y-2">
           <Link
             href={`/admin/transfer?student=${student.id}`}
@@ -317,6 +305,22 @@ export default function SessionDeskPage() {
           </Link>
         </section>
       </main>
+    </>
+  )
+}
+
+export default function SessionDeskPage() {
+  return (
+    <div className="min-h-dvh max-w-lg mx-auto pb-24" style={{ background: '#eefdf6' }}>
+      <Suspense
+        fallback={
+          <p className="text-center py-10" style={{ color: '#6f7974' }}>
+            جاري التحميل...
+          </p>
+        }
+      >
+        <SessionDeskInner />
+      </Suspense>
     </div>
   )
 }
