@@ -16,22 +16,63 @@ async function fetchAll<T>(fn: (from: number, to: number) => PromiseLike<{ data:
   return out
 }
 
+/** يحوّل إجابات ولي الأمر لدرجة تقريبية 1–5 */
+function scoreParentAnswers(answers: Record<string, string> | null | undefined): number | null {
+  if (!answers || typeof answers !== 'object') return null
+  const vals = Object.values(answers).map(String)
+  if (!vals.length) return null
+  let sum = 0
+  let n = 0
+  for (const v of vals) {
+    const s = v.trim()
+    if (!s) continue
+    // أوضح الإيجابيات أولاً
+    if (/تام|كبير|جداً|ممتاز|ملتزم تماماً|رضا تام|مناسب جداً/.test(s)) {
+      sum += 5
+      n++
+    } else if (/مقبول|غالباً|بطيء|طويل|قصير/.test(s)) {
+      sum += 3
+      n++
+    } else if (/ضعيف|عدم|لم يتقدم|غير ملتزم/.test(s)) {
+      sum += 1
+      n++
+    } else if (/جيد/.test(s)) {
+      sum += 4
+      n++
+    } else {
+      sum += 3
+      n++
+    }
+  }
+  return n ? r1(sum / n) : null
+}
+
 export type CumRow = {
   id: string
   name: string
-  parent: number | null; parentN: number
-  sup: number | null; supN: number
-  admin: number | null; adminN: number
+  parent: number | null
+  parentN: number
+  sup: number | null
+  supN: number
+  admin: number | null
+  adminN: number
   crit: { speed: number | null; commitment: number | null; attendance: number | null }
+  sessionCrit: { performance: number | null; quality: number | null }
+  cameraOpen: number
+  cameraTotal: number
+  cameraRate: number | null
   sessions: number
-  students: number; withdrawn: number; paused: number
+  students: number
+  withdrawn: number
+  paused: number
   lossRate: number
   composite: number | null
   rank: number
   notes: string[]
+  recentSessionNotes: string[]
 }
 
-/** تقرير تراكمي بمعايير متعددة (ولي أمر · إشراف · إدارة · انسحاب/إيقاف) */
+/** تقرير تراكمي بمعايير متعددة (ولي أمر · إشراف · إدارة · انسحاب/إيقاف · كاميرا) */
 export async function computeCumulative(month: string): Promise<CumRow[]> {
   const { start, end } = monthBounds(month)
   const from = `${start}T00:00:00+02:00`
@@ -41,18 +82,57 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
     sb.from('teachers').select('id, name').eq('is_active', true),
     fetchAll<any>((f, t) => sb.from('students').select('id, teacher_id, status').order('id').range(f, t)),
     fetchAll<any>((f, t) =>
-      sb.from('activity_log').select('id, action, entity_id, details, created_at')
+      sb
+        .from('activity_log')
+        .select('id, action, entity_id, details, created_at')
         .in('action', ['parent_evaluation', 'supervisor_eval', 'session_teacher_eval', 'admin_teacher_eval'])
-        .gte('created_at', from).lte('created_at', to).order('id').range(f, t)),
+        .gte('created_at', from)
+        .lte('created_at', to)
+        .order('id')
+        .range(f, t)
+    ),
     fetchAll<any>((f, t) =>
-      sb.from('attendance').select('id, teacher_id').in('status', ['حاضر', 'متأخر']).gte('session_date', start).lte('session_date', end).order('id').range(f, t)),
+      sb
+        .from('attendance')
+        .select('id, teacher_id')
+        .in('status', ['حاضر', 'متأخر'])
+        .gte('session_date', start)
+        .lte('session_date', end)
+        .order('id')
+        .range(f, t)
+    ),
   ])
 
   const teacherOfStudent = new Map(students.map((s: any) => [s.id, s.teacher_id]))
-  const T = new Map<string, any>((teachers || []).map((t: any) => [t.id, {
-    id: t.id, name: t.name, pSum: 0, pN: 0, sPts: 0, sN: 0, eSum: 0, eN: 0, aSum: 0, aN: 0,
-    cs: { speed: [0, 0], commitment: [0, 0], attendance: [0, 0] }, sessions: 0, students: 0, withdrawn: 0, paused: 0, notes: [] as string[],
-  }]))
+  const T = new Map<string, any>(
+    (teachers || []).map((t: any) => [
+      t.id,
+      {
+        id: t.id,
+        name: t.name,
+        pSum: 0,
+        pN: 0,
+        sPts: 0,
+        sN: 0,
+        eSum: 0,
+        eN: 0,
+        aSum: 0,
+        aN: 0,
+        cs: { speed: [0, 0], commitment: [0, 0], attendance: [0, 0] },
+        perf: [0, 0],
+        qual: [0, 0],
+        camOpen: 0,
+        camTotal: 0,
+        sessions: 0,
+        students: 0,
+        withdrawn: 0,
+        paused: 0,
+        notes: [] as string[],
+        sessionNotes: [] as string[],
+      },
+    ])
+  )
+
   for (const a of sessions) if (a.teacher_id && T.has(a.teacher_id)) T.get(a.teacher_id).sessions++
   for (const s of students) {
     const t = s.teacher_id && T.get(s.teacher_id)
@@ -61,49 +141,131 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
     if (s.status === 'منسحب') t.withdrawn++
     else if (s.status === 'موقوف') t.paused++
   }
+
   for (const l of logs) {
     const d = (l.details || {}) as any
     if (l.action === 'parent_evaluation') {
-      const t = T.get(teacherOfStudent.get(l.entity_id) || d.teacher_id)
-      if (t && Number(d.score)) { t.pSum += Number(d.score); t.pN++ }
+      const tid = teacherOfStudent.get(l.entity_id) || d.teacher_id
+      const t = tid && T.get(tid)
+      if (!t) continue
+      const scored =
+        Number(d.score) > 0 ? Number(d.score) : scoreParentAnswers(d.answers)
+      if (scored != null) {
+        t.pSum += scored
+        t.pN++
+      }
     } else if (l.action === 'supervisor_eval') {
       const t = T.get(l.entity_id)
-      if (t) { t.sPts += Number(d.points || 0); t.sN++ }
+      if (t) {
+        t.sPts += Number(d.points || d.score || 0)
+        t.sN++
+      }
     } else if (l.action === 'session_teacher_eval') {
-      const t = T.get(l.entity_id)
-      if (t && Number(d.score)) { t.eSum += Number(d.score); t.eN++ }
+      const tid = l.entity_id || d.teacher_id
+      const t = tid && T.get(tid)
+      if (!t) continue
+      if (Number(d.score)) {
+        t.eSum += Number(d.score)
+        t.eN++
+      }
+      if (Number(d.performance)) {
+        t.perf[0] += Number(d.performance)
+        t.perf[1]++
+      }
+      if (Number(d.quality)) {
+        t.qual[0] += Number(d.quality)
+        t.qual[1]++
+      }
+      if (d.camera) {
+        t.camTotal++
+        if (d.camera === 'مفتوحة') t.camOpen++
+      }
+      if (d.notes) t.sessionNotes.push(`${d.session_date || ''}: ${d.notes}`)
     } else if (l.action === 'admin_teacher_eval') {
       const t = T.get(l.entity_id)
       if (t && Number(d.score)) {
-        t.aSum += Number(d.score); t.aN++
+        t.aSum += Number(d.score)
+        t.aN++
         for (const k of ['speed', 'commitment', 'attendance'] as const) {
           const v = Number(d.criteria?.[k])
-          if (v) { t.cs[k][0] += v; t.cs[k][1]++ }
+          if (v) {
+            t.cs[k][0] += v
+            t.cs[k][1]++
+          }
         }
         if (d.notes) t.notes.push(String(d.notes))
       }
     }
   }
 
-  const rows = [...T.values()].map((t) => {
-    const parent = t.pN ? r1(t.pSum / t.pN) : null
-    const supN = t.sN + t.eN
-    const sup = supN ? r1((t.sPts / 4 + t.eSum) / supN) : null
-    const admin = t.aN ? r1(t.aSum / t.aN) : null
-    let c = 0, w = 0
-    if (parent != null) { c += parent * 0.4; w += 0.4 }
-    if (sup != null) { c += sup * 0.35; w += 0.35 }
-    if (admin) { c += admin * 0.25; w += 0.25 }
-    const avg = (p: number[]) => (p[1] ? r1(p[0] / p[1]) : null)
-    return {
-      id: t.id, name: t.name,
-      parent, parentN: t.pN, sup, supN, admin, adminN: t.aN,
-      crit: { speed: avg(t.cs.speed), commitment: avg(t.cs.commitment), attendance: avg(t.cs.attendance) },
-      sessions: t.sessions, students: t.students, withdrawn: t.withdrawn, paused: t.paused,
-      lossRate: t.students ? Math.round(((t.withdrawn + t.paused) / t.students) * 100) : 0,
-      composite: w ? r1(c / w) : null, rank: 0, notes: t.notes.slice(0, 5),
-    } as CumRow
-  }).sort((a, b) => (b.composite || 0) - (a.composite || 0))
-  rows.forEach((r, i) => { r.rank = i + 1 })
+  const avg = (p: number[]) => (p[1] ? r1(p[0] / p[1]) : null)
+
+  const rows = [...T.values()]
+    .map((t) => {
+      const parent = t.pN ? r1(t.pSum / t.pN) : null
+      const supN = t.sN + t.eN
+      const sup = supN ? r1((t.sPts + t.eSum) / Math.max(1, t.sN + t.eN)) : null
+      // normalize supervisor points that might be out of 4
+      let supNorm = sup
+      if (sup != null && sup > 5) supNorm = r1(sup / 2)
+
+      const admin = t.aN ? r1(t.aSum / t.aN) : null
+      const lossRate = t.students ? Math.round(((t.withdrawn + t.paused) / t.students) * 100) : 0
+      const cameraRate = t.camTotal ? Math.round((t.camOpen / t.camTotal) * 100) : null
+
+      // درجة مركبة: أولياء 35% · إشراف 30% · إدارة 25% · استقرار (عكس الانسحاب) 10%
+      let c = 0
+      let w = 0
+      if (parent != null) {
+        c += parent * 0.35
+        w += 0.35
+      }
+      if (supNorm != null) {
+        c += Math.min(5, supNorm) * 0.3
+        w += 0.3
+      }
+      if (admin != null) {
+        c += admin * 0.25
+        w += 0.25
+      }
+      // استقرار الطلاب: 5 = بدون انسحاب/إيقاف، ينخفض مع نسبة الخسارة
+      const stability = r1(5 * (1 - Math.min(100, lossRate) / 100))
+      c += stability * 0.1
+      w += 0.1
+
+      return {
+        id: t.id,
+        name: t.name,
+        parent,
+        parentN: t.pN,
+        sup: supNorm != null ? Math.min(5, supNorm) : null,
+        supN,
+        admin,
+        adminN: t.aN,
+        crit: {
+          speed: avg(t.cs.speed),
+          commitment: avg(t.cs.commitment),
+          attendance: avg(t.cs.attendance),
+        },
+        sessionCrit: { performance: avg(t.perf), quality: avg(t.qual) },
+        cameraOpen: t.camOpen,
+        cameraTotal: t.camTotal,
+        cameraRate,
+        sessions: t.sessions,
+        students: t.students,
+        withdrawn: t.withdrawn,
+        paused: t.paused,
+        lossRate,
+        composite: w ? r1(c / w) : null,
+        rank: 0,
+        notes: t.notes.slice(0, 8),
+        recentSessionNotes: t.sessionNotes.slice(-8).reverse(),
+      } as CumRow
+    })
+    .sort((a, b) => (b.composite || 0) - (a.composite || 0))
+
+  rows.forEach((r, i) => {
+    r.rank = i + 1
+  })
   return rows
 }
