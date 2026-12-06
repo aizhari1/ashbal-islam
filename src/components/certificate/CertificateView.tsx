@@ -14,11 +14,20 @@ const NAME_COLOR: Record<string, string> = {
   ashbal_turquoise: '#b07a20',
 }
 
-/** شهادة رسمية بالخلفية المعتمدة — بنغطي مكان الاسم والتاريخ فقط */
+/** مواضع الاسم والتاريخ لكل قالب رسمي (نسب مئوية من أبعاد الشهادة) */
+const LAYOUT: Record<string, { nameTop: string; nameSize: number; dateBottom: string; dateLeft: string; dateWidth: string }> = {
+  ashbal_green: { nameTop: '40%', nameSize: 44, dateBottom: '11.5%', dateLeft: '9%', dateWidth: '20%' },
+  ashbal_blue: { nameTop: '41%', nameSize: 44, dateBottom: '11.5%', dateLeft: '9%', dateWidth: '20%' },
+  ashbal_burgundy: { nameTop: '42%', nameSize: 44, dateBottom: '11.5%', dateLeft: '9%', dateWidth: '20%' },
+  ashbal_turquoise: { nameTop: '39%', nameSize: 44, dateBottom: '15%', dateLeft: '36%', dateWidth: '28%' },
+}
+
+/** شهادة رسمية بالخلفية الفاضية — الاسم والتاريخ فقط فوق الفراغ */
 function OfficialCard({ data }: { data: CertificateData }) {
   const bg = OFFICIAL_BG[data.template]
   const nameColor = NAME_COLOR[data.template] || '#6b4208'
-  const name = data.studentName?.trim() || '—'
+  const lay = LAYOUT[data.template] || LAYOUT.ashbal_green
+  const name = data.studentName?.trim() || ''
   const date = fmtShortDate(data.issueDate)
 
   return (
@@ -36,55 +45,46 @@ function OfficialCard({ data }: { data: CertificateData }) {
         style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'fill' }}
       />
 
-      {/* غطاء فوق الاسم الافتراضي في القالب */}
-      <div
-        style={{
-          position: 'absolute',
-          top: '38%',
-          left: '12%',
-          right: '12%',
-          height: '9%',
-          background: 'linear-gradient(180deg, #faf6eb 0%, #f7f1e3 100%)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
+      {/* الاسم في الفراغ بين السطرين */}
+      {name && (
         <div
           style={{
+            position: 'absolute',
+            top: lay.nameTop,
+            left: '10%',
+            right: '10%',
+            textAlign: 'center',
             fontFamily: "'Aref Ruqaa', 'Reem Kufi', serif",
             fontWeight: 700,
-            fontSize: 42,
+            fontSize: lay.nameSize,
             color: nameColor,
-            textAlign: 'center',
-            lineHeight: 1.2,
-            width: '100%',
+            lineHeight: 1.25,
+            zIndex: 2,
           }}
         >
           {name}
         </div>
-      </div>
+      )}
 
-      {/* التاريخ فوق خانة التاريخ في القالب */}
-      <div
-        style={{
-          position: 'absolute',
-          bottom: data.template === 'ashbal_turquoise' ? '14%' : '11%',
-          left: data.template === 'ashbal_turquoise' ? '38%' : '10%',
-          width: data.template === 'ashbal_turquoise' ? '24%' : '18%',
-          height: '5%',
-          background: '#faf6eb',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontFamily: 'Amiri, serif',
-          fontSize: 20,
-          fontWeight: 700,
-          color: '#3d2b0a',
-        }}
-      >
-        {date || '—/'}
-      </div>
+      {/* التاريخ فوق الخط السفلي */}
+      {date && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: lay.dateBottom,
+            left: lay.dateLeft,
+            width: lay.dateWidth,
+            textAlign: 'center',
+            fontFamily: 'Amiri, serif',
+            fontSize: 20,
+            fontWeight: 700,
+            color: '#3d2b0a',
+            zIndex: 2,
+          }}
+        >
+          {date}
+        </div>
+      )}
     </div>
   )
 }
