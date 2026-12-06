@@ -1,5 +1,5 @@
 export type Gender = 'male' | 'female'
-export type TemplateKey = 'gold' | 'emerald' | 'royal' | 'rose' | 'medal' | 'kids' | 'boys' | 'girls' | 'men' | 'women'
+export type TemplateKey = 'gold' | 'emerald' | 'royal' | 'rose' | 'medal' | 'kids' | 'boys' | 'girls' | 'men' | 'women' | 'navy'
 
 export type CertificateData = {
   template: TemplateKey
@@ -14,17 +14,24 @@ export type CertificateData = {
   signer: string
 }
 
-export const TEMPLATES: { key: TemplateKey; name: string; desc: string; gender?: Gender }[] = [
-  { key: 'boys', name: 'الأشبال (أولاد)', desc: 'للأولاد الصغار · أزرق مرح', gender: 'male' },
-  { key: 'girls', name: 'الزهرات (بنات)', desc: 'للبنات الصغيرات · وردي مرح', gender: 'female' },
-  { key: 'men', name: 'الرجال', desc: 'أخضر وذهبي وقور', gender: 'male' },
-  { key: 'women', name: 'السيدات', desc: 'ورود هادئة بالوردي', gender: 'female' },
-  { key: 'gold', name: 'ذهبي كلاسيك', desc: 'إطار مزخرف بالذهبي على ورق عاجي' },
-  { key: 'emerald', name: 'أخضر قرآني', desc: 'نجمة إسلامية وإطار ذهبي على الأخضر' },
-  { key: 'royal', name: 'أزرق ملكي', desc: 'شريط عنوان وأوسمة بالأزرق' },
-  { key: 'rose', name: 'وردي هادئ', desc: 'زخارف زهور ناعمة (مناسب للبنات)' },
-  { key: 'medal', name: 'ميدالية التفوّق', desc: 'وسام دائري بأكاليل الغار' },
-  { key: 'kids', name: 'أشبال المرح', desc: 'ألوان وفرحة للصغار' },
+export type CertCategory = 'men' | 'women' | 'kids'
+
+export const CATEGORIES: { key: CertCategory; name: string }[] = [
+  { key: 'men', name: 'رجال' },
+  { key: 'women', name: 'نساء' },
+  { key: 'kids', name: 'أطفال' },
+]
+
+export const TEMPLATES: { key: TemplateKey; name: string; desc: string; gender?: Gender; category: CertCategory }[] = [
+  { key: 'navy', name: 'كحلي عصري', desc: 'كحلي وذهبي · تصميم عصري', gender: 'male', category: 'men' },
+  { key: 'men', name: 'أخضر وقور', desc: 'أخضر وذهبي وقور', gender: 'male', category: 'men' },
+  { key: 'gold', name: 'ذهبي كلاسيك', desc: 'إطار ذهبي على ورق عاجي', gender: 'male', category: 'men' },
+  { key: 'women', name: 'ورود هادئة', desc: 'ورود ناعمة بالوردي', gender: 'female', category: 'women' },
+  { key: 'rose', name: 'وردي مزخرف', desc: 'إطار وردي منقّط', gender: 'female', category: 'women' },
+  { key: 'medal', name: 'ميدالية التفوّق', desc: 'وسام بأكاليل الغار', gender: 'female', category: 'women' },
+  { key: 'boys', name: 'الأشبال (أولاد)', desc: 'أزرق مرح', gender: 'male', category: 'kids' },
+  { key: 'girls', name: 'الزهرات (بنات)', desc: 'وردي مرح', gender: 'female', category: 'kids' },
+  { key: 'kids', name: 'أشبال المرح', desc: 'ألوان وفرحة للصغار', category: 'kids' },
 ]
 
 export const DEFAULT_TITLE = 'شهادة تقدير'
