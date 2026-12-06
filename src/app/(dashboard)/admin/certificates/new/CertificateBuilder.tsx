@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { ScaledCertificate } from '@/components/certificate/CertificateView'
 import ShareBar from '@/components/certificate/ShareBar'
 import { createCertificate, getCertificateSuggestions } from '@/app/actions/certificates'
-import { DEFAULT_SIGNER, DEFAULT_TITLE, TEMPLATES, defaultMessage, type CertificateData, type Gender, type TemplateKey } from '@/lib/certificates'
+import { CATEGORIES, DEFAULT_SIGNER, DEFAULT_TITLE, TEMPLATES, type CertCategory, defaultMessage, type CertificateData, type Gender, type TemplateKey } from '@/lib/certificates'
 
 type Stu = { id: string; code: string; name: string; phone: string | null; teacher: string }
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })
@@ -16,12 +16,13 @@ export default function CertificateBuilder({ students, initialStudentId }: { stu
   const [q, setQ] = useState('')
   const [stu, setStu] = useState<Stu | null>(null)
   const [d, setD] = useState<CertificateData>({
-    template: 'gold', gender: 'male', title: DEFAULT_TITLE, studentName: '', teacherName: '', memorized: '', progress: '',
+    template: 'navy', gender: 'male', title: DEFAULT_TITLE, studentName: '', teacherName: '', memorized: '', progress: '',
     message: defaultMessage('male'), issueDate: today(), signer: DEFAULT_SIGNER,
   })
   const [created, setCreated] = useState<{ id: string; data: CertificateData; phone: string | null } | null>(null)
   const [msg, setMsg] = useState('')
-  const [prefix, setPrefix] = useState<'أستاذ' | 'أستاذة' | ''>('أستاذ')
+  const [cat, setCat] = useState<CertCategory>('men')
+  const [prefix, setPrefix] = useState<'أستاذ' | 'أستاذة' | ''>('')
   const [pending, start] = useTransition()
   const msgIsDefault = useRef(true)
   const withPrefix = (n: string) => { const t = n.trim(); return !t || !prefix || /^(أستاذ|أستاذة|الأستاذ|الأستاذة|شيخ|الشيخ|ماما|مس)\b/.test(t) ? t : `${prefix} ${t}` }
@@ -99,9 +100,14 @@ export default function CertificateBuilder({ students, initialStudentId }: { stu
       </section>
 
       <section className="bg-white rounded-2xl p-4 shadow-sm">
-        <h2 className="text-[14px] font-bold mb-3">القالب ({TEMPLATES.length} أشكال)</h2>
+        <h2 className="text-[14px] font-bold mb-3">القالب</h2>
+        <div className="grid grid-cols-3 gap-1.5 mb-3">
+          {CATEGORIES.map((c) => (
+            <button key={c.key} type="button" onClick={() => { setCat(c.key); const f = TEMPLATES.find((t) => t.category === c.key); if (f) { set('template', f.key as TemplateKey); if (f.gender) setGender(f.gender) } }} className="rounded-xl py-2 text-[13px] font-bold" style={{ background: cat === c.key ? '#176b52' : '#f4fbf7', color: cat === c.key ? '#fff' : '#3f4944' }}>{c.name}</button>
+          ))}
+        </div>
         <div className="grid grid-cols-2 gap-2.5">
-          {TEMPLATES.map((t) => (
+          {TEMPLATES.filter((t) => t.category === cat).map((t) => (
             <button key={t.key} type="button" onClick={() => { set('template', t.key as TemplateKey); if (t.gender) setGender(t.gender) }} className="text-right rounded-xl p-1.5" style={{ border: `2.5px solid ${d.template === t.key ? '#176b52' : '#e5efe8'}`, background: d.template === t.key ? '#e8f7f0' : '#fff' }}>
               <div className="rounded-lg overflow-hidden pointer-events-none"><ScaledCertificate data={{ ...d, template: t.key as TemplateKey, studentName: d.studentName || 'اسم الطالب' }} /></div>
               <p className="text-[12px] font-bold mt-1">{t.name}</p>
