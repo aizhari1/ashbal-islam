@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { serviceClient } from '@/lib/supabase/service'
 import { requireAdmin } from '@/lib/courses'
 import { currentMonthKey, monthBounds, monthLabelAr, todayKey } from '@/lib/dues'
+import AnalyticsTabs from '@/components/AnalyticsTabs'
 
 export const dynamic = 'force-dynamic'
 
@@ -116,6 +117,7 @@ export default async function IncomePage({ searchParams }: { searchParams: Promi
         <Link href="/admin/more" className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm"><span className="material-symbols-outlined">arrow_forward</span></Link>
         <div><h1 className="text-[16px] font-bold">تحليل الدخل والطلاب</h1><p className="text-[11px]" style={{ color: '#6f7974' }}>{label}: {start} → {end} · بالمقارنة بـ {pStart} → {pEnd}</p></div>
       </header>
+      <AnalyticsTabs active="income" />
 
       <div className="px-4 flex gap-2 overflow-x-auto pb-2">
         {pill('/admin/income?m=' + currentMonthKey(), 'الشهر ده', !dN && monthKey === currentMonthKey())}
