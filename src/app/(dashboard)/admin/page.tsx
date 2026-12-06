@@ -43,15 +43,17 @@ export default async function AdminDashboard({
     supabase.from('students').select('*', { count: 'exact', head: true }).eq('status', 'موقوف'),
     supabase.from('teachers').select('*', { count: 'exact', head: true }).eq('is_active', true),
     supabase.from('students').select('*', { count: 'exact', head: true }).eq('status', 'منسحب'),
-    supabase.from('attendance').select('*', { count: 'exact', head: true }).eq('session_date', cairoToday()).eq('status', 'غائب'),
+    supabase
+      .from('attendance')
+      .select('*', { count: 'exact', head: true })
+      .eq('session_date', cairoToday())
+      .eq('status', 'غائب'),
     getDuesSummary(supabase, sp.month),
   ])
 
   const monthKey = summary.monthKey
   const monthLabel = monthLabelAr(monthKey)
   const collected = summary.collected
-  const dueTotal = summary.dueTotal
-  const dueCount = summary.dueCount
 
   const menuAll = [
     { href: '/admin/income', icon: 'trending_up', title: 'التحليلات المالية', desc: 'تحليل الدخل · الملخص الشهري · الباقات', color: '#176b52' },
@@ -83,6 +85,21 @@ export default async function AdminDashboard({
   ]
   const menu = await filterCardsForRole('admin', menuAll)
 
+  const stats = [
+    { label: 'نشط', value: String(active ?? 0), color: '#176b52', href: '/admin/students?status=نشط' },
+    { label: 'متوقف', value: String(paused ?? 0), color: '#b45309', href: '/admin/students?status=موقوف' },
+    { label: 'منسحب', value: String(withdrawn ?? 0), color: '#6f7974', href: '/admin/students?status=منسحب' },
+    { label: 'معلمون', value: String(teachers ?? 0), color: '#00513c', href: '/admin/users' },
+    {
+      label: 'محصّل',
+      value: collected.toLocaleString('en-US'),
+      sub: 'ج',
+      color: '#176b52',
+      href: `/admin/monthly?month=${monthKey}`,
+    },
+    { label: 'غياب اليوم', value: String(absentToday ?? 0), color: '#ba1a1a', href: '/admin/today' },
+  ]
+
   return (
     <div className="min-h-dvh max-w-lg mx-auto pb-24" style={{ background: '#eefdf6' }}>
       <header className="px-4 py-4 flex items-center justify-between">
@@ -94,29 +111,52 @@ export default async function AdminDashboard({
             {profile?.full_name || 'مسؤول'} · أشبال الإسلام
           </p>
         </div>
-        <Link href="/admin/settings" className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-sm" aria-label="الإعدادات">
-          <span className="material-symbols-outlined" style={{ color: '#176b52' }}>settings</span>
+        <Link
+          href="/admin/settings"
+          className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-sm"
+          aria-label="الإعدادات"
+        >
+          <span className="material-symbols-outlined" style={{ color: '#176b52' }}>
+            settings
+          </span>
         </Link>
       </header>
 
-      <div className="px-4 mb-4 grid grid-cols-3 gap-2">
-        {[
-          { label: 'نشط', value: active ?? 0, color: '#176b52', href: '/admin/students?status=نشط' },
-          { label: 'موقوف', value: paused ?? 0, color: '#b45309', href: '/admin/students?status=موقوف' },
-          { label: 'منسحب', value: withdrawn ?? 0, color: '#6f7974', href: '/admin/students?status=منسحب' },
-          { label: 'معلمون', value: teachers ?? 0, color: '#00513c', href: '/admin/users' },
-          { label: `محصّل ${monthLabel}`, value: `${collected.toLocaleString('en-US')} ج`, color: '#176b52', href: `/admin/monthly?month=${monthKey}` },
-          { label: 'غياب اليوم', value: absentToday ?? 0, color: '#ba1a1a', href: '/admin/today' },
-        ].map((s) => (
-          <Link key={s.label} href={s.href} className="card p-3 text-center block">
-            <p className="text-[18px] font-bold" style={{ color: s.color }}>
-              {s.value}
+      {/* نظرة واحدة — كل الأرقام بنفس الشكل */}
+      <div className="px-4 mb-4">
+        <div className="bg-white rounded-2xl shadow-sm overflow-hidden" style={{ border: '1px solid #e5efe8' }}>
+          <div className="px-4 py-2.5 flex items-center justify-between" style={{ background: '#f3faf6' }}>
+            <p className="text-[12px] font-bold" style={{ color: '#00513c' }}>
+              نظرة سريعة
             </p>
             <p className="text-[11px]" style={{ color: '#6f7974' }}>
-              {s.label}
+              {monthLabel}
             </p>
-          </Link>
-        ))}
+          </div>
+          <div className="grid grid-cols-3">
+            {stats.map((s, i) => (
+              <Link
+                key={s.label}
+                href={s.href}
+                className="text-center py-3.5 px-1"
+                style={{
+                  borderLeft: i % 3 !== 2 ? '1px solid #eef5f0' : undefined,
+                  borderTop: i >= 3 ? '1px solid #eef5f0' : undefined,
+                }}
+              >
+                <p className="text-[20px] font-bold leading-none" style={{ color: s.color }}>
+                  {s.value}
+                  {s.sub ? (
+                    <span className="text-[11px] font-bold mr-0.5">{s.sub}</span>
+                  ) : null}
+                </p>
+                <p className="text-[11px] mt-1.5 font-medium" style={{ color: '#6f7974' }}>
+                  {s.label}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </div>
       </div>
 
       <OpenSettleButtons />
