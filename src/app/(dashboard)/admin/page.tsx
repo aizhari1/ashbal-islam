@@ -70,15 +70,14 @@ export default async function AdminDashboard({
     { href: '/admin/chat', icon: 'chat', title: 'شات المعلمين', desc: 'محادثة إدارة ↔ معلم', color: '#176b52' },
     { href: '/admin/students', icon: 'groups', title: 'إدارة شؤون الطلاب', desc: 'كل الطلاب · الحالة · التعديل · النقل · التجريبي', color: '#176b52' },
     { href: '/admin/reports', icon: 'analytics', title: 'التقارير', desc: 'ملخصات وإحصائيات', color: '#176b52' },
-    { href: '/admin/evaluations', icon: 'rate_review', title: 'التقييمات', desc: 'أولياء الأمور + تقييم الإدارة', color: '#176b52' },
+    { href: '/admin/teacher-eval', icon: 'star', title: 'تقييم المعلمين والإشراف', desc: 'معايير · ملاحظات · تقييمات أولياء الأمور', color: '#176b52' },
     { href: '/admin/finance', icon: 'payments', title: 'التذكير المالي', desc: 'مستحقات · تذكير', color: '#755b1b' },
     { href: '/admin/cashbox', icon: 'savings', title: 'الصندوق', desc: 'دخل وصرف', color: '#755b1b' },
     { href: '/admin/schedule', icon: 'calendar_month', title: 'الجدول', desc: 'مواعيد الحلقات', color: '#176b52' },
     { href: '/admin/fixed-schedule', icon: 'event_repeat', title: 'المواعيد الثابتة', desc: 'جدول ثابت', color: '#176b52' },
     { href: '/admin/families', icon: 'family_restroom', title: 'العائلات', desc: 'أولياء الأمور', color: '#176b52' },
-    { href: '/admin/teacher-eval', icon: 'star', title: 'تقييم الإدارة', desc: 'معلم أو مشرف · معايير + ملاحظات', color: '#176b52' },
     { href: '/admin/subscriptions-log', icon: 'receipt_long', title: 'سجل الاشتراكات', desc: 'مدفوعات الباقات', color: '#755b1b' },
-    { href: '/admin/users', icon: 'manage_accounts', title: 'المعلمون والمشرفون', desc: 'إدارة · أدوار · حذف نهائي', color: '#3d665a' },
+    { href: '/admin/users', icon: 'manage_accounts', title: 'المعلمون والمشرفون', desc: 'حسابات · أدوار · إيقاف أو حذف نهائي', color: '#3d665a' },
     { href: '/admin/packages', icon: 'inventory_2', title: 'باقات الاشتراك', desc: 'تعريف الباقات', color: '#176b52' },
     { href: '/admin/bulk-fees', icon: 'calculate', title: 'تعميم الرسوم والأرباح', desc: 'إشراف · إعلانات · أخرى لكل الطلاب', color: '#755b1b' },
     { href: '/admin/permissions', icon: 'tune', title: 'صلاحيات الخانات', desc: 'تحكم في اللي يظهر للمعلم والمشرف', color: '#3d665a' },
@@ -122,7 +121,6 @@ export default async function AdminDashboard({
         </Link>
       </header>
 
-      {/* نظرة واحدة — كل الأرقام بنفس الشكل */}
       <div className="px-4 mb-4">
         <div className="bg-white rounded-2xl shadow-sm overflow-hidden" style={{ border: '1px solid #e5efe8' }}>
           <div className="px-4 py-2.5 flex items-center justify-between" style={{ background: '#f3faf6' }}>
