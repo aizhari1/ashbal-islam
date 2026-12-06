@@ -5,6 +5,7 @@ import { MonthPicker } from './MonthPicker'
 import { fetchAll } from '@/lib/dues-engine'
 import { computeTeacherPayroll } from '@/lib/teacher-payroll'
 import { currentMonthKey } from '@/lib/dues'
+import AnalyticsTabs from '@/components/AnalyticsTabs'
 
 const AR_MONTHS = ['', 'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
 
@@ -105,6 +106,7 @@ export default async function MonthlySummaryPage({ searchParams }: { searchParam
           <p className="text-[11px]" style={{ color: '#6f7974' }}>للإدارة فقط — اختر أي شهر</p>
         </div>
       </header>
+      <AnalyticsTabs active="monthly" />
 
       <div className="px-4 mb-3">
         <MonthPicker current={key} />
