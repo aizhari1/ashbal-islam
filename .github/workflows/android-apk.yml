@@ -1,0 +1,75 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-apk.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Ensure launcher icons
+        run: |
+          mkdir -p android/app/src/main/res/mipmap-hdpi \
+            android/app/src/main/res/mipmap-mdpi \
+            android/app/src/main/res/mipmap-xhdpi \
+            android/app/src/main/res/mipmap-xxhdpi \
+            android/app/src/main/res/mipmap-xxxhdpi
+          python3 - <<'PY'
+          from pathlib import Path
+          try:
+            from PIL import Image
+          except ImportError:
+            import subprocess, sys
+            subprocess.check_call([sys.executable, '-m', 'pip', 'install', 'pillow', '-q'])
+            from PIL import Image
+          src = Path('public/icons/icon-512.png')
+          if not src.exists():
+            src = Path('public/icons/icon-192.png')
+          img = Image.open(src).convert('RGBA')
+          sizes = {'mipmap-mdpi':48,'mipmap-hdpi':72,'mipmap-xhdpi':96,'mipmap-xxhdpi':144,'mipmap-xxxhdpi':192}
+          base = Path('android/app/src/main/res')
+          for folder, size in sizes.items():
+            out = base / folder
+            out.mkdir(parents=True, exist_ok=True)
+            r = img.resize((size, size), Image.Resampling.LANCZOS)
+            r.save(out / 'ic_launcher.png')
+            r.save(out / 'ic_launcher_round.png')
+          print('icons ready')
+          PY
+
+      - name: Gradle wrapper
+        working-directory: android
+        run: |
+          if [ ! -f gradlew ]; then
+            gradle wrapper --gradle-version 8.10.2
+          fi
+          chmod +x gradlew
+
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ashbal-islam-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
