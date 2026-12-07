@@ -70,6 +70,13 @@ export function SettingsPanel({ backHref }: { backHref: string }) {
     } catch {
       /* ignore */
     }
+    try {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        setPushOk(true)
+      }
+    } catch {
+      /* ignore */
+    }
   }, [])
 
   const loadNotifs = useCallback(() => {
@@ -120,7 +127,7 @@ export function SettingsPanel({ backHref }: { backHref: string }) {
               keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
             })
             if (r?.error) setPushMsg(r.error)
-            else setPushMsg('تم تفعيل إشعارات الجهاز')
+            else setPushMsg('تم تفعيل إشعارات الجهاز ✓')
           }
         }
       }
@@ -233,7 +240,7 @@ export function SettingsPanel({ backHref }: { backHref: string }) {
           <button
             type="button"
             onClick={enablePush}
-            className="w-full rounded-xl py-3 text-[13px] font-bold mb-3 flex items-center justify-center gap-2"
+            className="w-full rounded-xl py-3 text-[13px] font-bold mb-2 flex items-center justify-center gap-2"
             style={{
               background: pushOk ? '#e8f7f0' : '#176b52',
               color: pushOk ? '#176b52' : '#fff',
@@ -242,10 +249,14 @@ export function SettingsPanel({ backHref }: { backHref: string }) {
             <span className="material-symbols-outlined text-[18px]">
               {pushOk ? 'check_circle' : 'notifications_active'}
             </span>
-            {pushOk ? 'الإشعارات مفعّلة على الجهاز' : 'تفعيل إشعارات الجهاز'}
+            {pushOk ? 'الإشعارات مفعّلة ✓' : 'اضغط هنا لتفعيل الإشعارات'}
           </button>
+          <p className="text-[11px] mb-3 leading-relaxed" style={{ color: '#6f7974' }}>
+            التفعيل يعني: المتصفح يطلب إذنك، وبعد الموافقة نوصل لك تنبيهات (حصص / مستحقات) حتى لو التطبيق مقفول.
+            لازم تضغط الزر وتوافق من نافذة الإذن.
+          </p>
           {pushMsg && (
-            <p className="text-[11px] mb-3 text-center" style={{ color: '#6f7974' }}>
+            <p className="text-[11px] mb-3 text-center font-bold" style={{ color: pushOk ? '#176b52' : '#ba1a1a' }}>
               {pushMsg}
             </p>
           )}
