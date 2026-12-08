@@ -55,7 +55,11 @@ function vapidToUint8(vapid: string) {
   return out
 }
 
-/** إعدادات موحّدة: مظهر · إشعارات · خروج — للأدوار الثلاثة */
+function isAndroidWebView() {
+  return /; wv\)|WebView/i.test(typeof navigator !== 'undefined' ? navigator.userAgent : '')
+}
+
+/** إعدادات موحّدة: مظهر · إشعارات · خروج */
 export function SettingsPanel({ backHref }: { backHref: string }) {
   const [mode, setMode] = useState<'light' | 'dark'>('light')
   const [items, setItems] = useState<Notif[]>([])
@@ -101,13 +105,22 @@ export function SettingsPanel({ backHref }: { backHref: string }) {
   async function enablePush() {
     setPushMsg('')
     try {
+      const webView = isAndroidWebView()
       if (!('Notification' in window)) {
-        setPushMsg('المتصفح لا يدعم الإشعارات')
+        setPushMsg(
+          webView
+            ? 'في تطبيق الأندرويد: الإشعارات الداخلية من الجرس شغّالة. للإشعارات الخارجية افتح الموقع من Chrome واضغط «إضافة إلى الشاشة الرئيسية»، أو اسمح بالإشعارات من إعدادات الهاتف → أشبال.'
+            : 'المتصفح لا يدعم الإشعارات — جرّب Chrome'
+        )
         return
       }
       const perm = await Notification.requestPermission()
       if (perm !== 'granted') {
-        setPushMsg('تم رفض الإذن — فعّله من إعدادات المتصفح')
+        setPushMsg(
+          webView
+            ? 'الأندرويد رفض الإذن — من إعدادات الهاتف → تطبيقات → أشبال → إشعارات → السماح'
+            : 'تم رفض الإذن — فعّله من إعدادات المتصفح'
+        )
         return
       }
       setPushOk(true)
@@ -129,6 +142,8 @@ export function SettingsPanel({ backHref }: { backHref: string }) {
             if (r?.error) setPushMsg(r.error)
             else setPushMsg('تم تفعيل إشعارات الجهاز ✓')
           }
+        } else if (webView) {
+          setPushMsg('الإذن اتمنح — الإشعارات الداخلية من الجرس شغّالة')
         }
       }
     } catch (e: any) {
@@ -252,11 +267,11 @@ export function SettingsPanel({ backHref }: { backHref: string }) {
             {pushOk ? 'الإشعارات مفعّلة ✓' : 'اضغط هنا لتفعيل الإشعارات'}
           </button>
           <p className="text-[11px] mb-3 leading-relaxed" style={{ color: '#6f7974' }}>
-            التفعيل يعني: المتصفح يطلب إذنك، وبعد الموافقة نوصل لك تنبيهات (حصص / مستحقات) حتى لو التطبيق مقفول.
-            لازم تضغط الزر وتوافق من نافذة الإذن.
+            التفعيل = إذن من النظام + إشعارات داخل التطبيق (الجرس) وإشعارات خارجية عند توفرها.
+            رسائل الشات بتظهر هنا كمان.
           </p>
           {pushMsg && (
-            <p className="text-[11px] mb-3 text-center font-bold" style={{ color: pushOk ? '#176b52' : '#ba1a1a' }}>
+            <p className="text-[11px] mb-3 text-center font-bold leading-relaxed" style={{ color: pushOk ? '#176b52' : '#ba1a1a' }}>
               {pushMsg}
             </p>
           )}

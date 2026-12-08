@@ -25,6 +25,35 @@ jobs:
           base64 -d keystore/ashbal-release.jks.b64 > keystore/ashbal-release.jks
           ls -la keystore/ashbal-release.jks
 
+      - name: Generate launcher icons from logo
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import urllib.request
+          try:
+            from PIL import Image
+          except ImportError:
+            import subprocess, sys
+            subprocess.check_call([sys.executable, '-m', 'pip', 'install', 'pillow', '-q', '--break-system-packages'])
+            from PIL import Image
+          src = Path('public/icon-512.png')
+          if not src.exists():
+            src = Path('assets/generated/icon-512.png')
+          if not src.exists():
+            urllib.request.urlretrieve('https://ashbal-islam.vercel.app/icon-512.png', '/tmp/icon.png')
+            src = Path('/tmp/icon.png')
+          img = Image.open(src).convert('RGBA')
+          sizes = {'mipmap-mdpi':48,'mipmap-hdpi':72,'mipmap-xhdpi':96,'mipmap-xxhdpi':144,'mipmap-xxxhdpi':192}
+          base = Path('android/app/src/main/res')
+          for folder, size in sizes.items():
+            out = base / folder
+            out.mkdir(parents=True, exist_ok=True)
+            r = img.resize((size, size), Image.Resampling.LANCZOS)
+            r.save(out / 'ic_launcher.png')
+            r.save(out / 'ic_launcher_round.png')
+          print('icons ready', list(sizes))
+          PY
+
       - name: Setup Android SDK path
         run: |
           echo "ANDROID_HOME=${ANDROID_HOME}" >> "$GITHUB_ENV"
@@ -47,6 +76,11 @@ jobs:
           yes | "$SM" --licenses >/dev/null || true
           "$SM" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
+      - name: Point manifest to mipmap icons
+        run: |
+          sed -i 's|android:icon="@drawable/ic_launcher"|android:icon="@mipmap/ic_launcher"|g' android/app/src/main/AndroidManifest.xml
+          sed -i 's|android:roundIcon="@drawable/ic_launcher"|android:roundIcon="@mipmap/ic_launcher_round"|g' android/app/src/main/AndroidManifest.xml
+
       - name: Create Gradle wrapper
         working-directory: android
         run: |
@@ -62,18 +96,17 @@ jobs:
         run: |
           echo "sdk.dir=${ANDROID_HOME}" > local.properties
           ./gradlew assembleRelease --no-daemon --stacktrace
-          ls -la app/build/outputs/apk/release/
 
       - name: Rename APK
         run: |
           mkdir -p dist
           APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
-          cp "$APK" dist/ashbal-islam-v1.0.4.apk
+          cp "$APK" dist/ashbal-islam-v1.0.5.apk
           ls -la dist/
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ashbal-islam-apk
-          path: dist/ashbal-islam-v1.0.4.apk
+          path: dist/ashbal-islam-v1.0.5.apk
           if-no-files-found: error
