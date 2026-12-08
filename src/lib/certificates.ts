@@ -25,7 +25,7 @@ export type CertificateData = {
   memorized: string
   progress: string
   message: string
-  issueDate: string
+  issueDate: string // YYYY-MM-DD
   signer: string
 }
 
@@ -38,9 +38,7 @@ export const CATEGORIES: { key: CertCategory; name: string }[] = [
   { key: 'kids', name: 'أطفال' },
 ]
 
-export const BRAND = 'أكاديمية أشبال الإسلام'
-
-/** خلفيات عبر بروكسي نفس الموقع (شغّال في التطبيق والمتصفح) */
+/** خلفيات عبر بروكسي نفس الدومين — تشتغل في التطبيق والمتصفح */
 export const OFFICIAL_BG: Record<string, string> = {
   ashbal_green: '/api/cert-asset?f=templates/green.jpg',
   ashbal_blue: '/api/cert-asset?f=templates/blue.jpg',
@@ -69,23 +67,42 @@ export const TEMPLATES: {
   { key: 'medal', name: 'ميدالية التفوّق', desc: 'وسام بأكاليل الغار', gender: 'female', category: 'women' },
   { key: 'boys', name: 'الأشبال (أولاد)', desc: 'أزرق مرح', gender: 'male', category: 'kids' },
   { key: 'girls', name: 'الزهرات (بنات)', desc: 'وردي مرح', gender: 'female', category: 'kids' },
-  { key: 'kids', name: 'أطفال عام', desc: 'ملوّن خفيف', category: 'kids' },
-  { key: 'emerald', name: 'زمردي', desc: 'أخضر زمردي', gender: 'male', category: 'men' },
-  { key: 'royal', name: 'ملكي', desc: 'بنفسجي ملكي', gender: 'male', category: 'men' },
+  { key: 'kids', name: 'أشبال المرح', desc: 'ألوان وفرحة للصغار', category: 'kids' },
 ]
+
+export const DEFAULT_TITLE = 'شهادة تقدير'
+export const DEFAULT_SIGNER = 'مدير أشبال الإسلام'
+export const BRAND = 'أكاديمية أشبال الإسلام'
+
+export function subtitleFor(g: Gender) {
+  return g === 'female' ? 'تُمنح هذه الشهادة إلى الطالبة' : 'تُمنح هذه الشهادة إلى الطالب'
+}
+
+export function defaultMessage(g: Gender) {
+  return g === 'female'
+    ? 'تقديرًا لجهدها المتميّز وحرصها على حفظ كتاب الله تعالى والتزامها وتفوّقها، نسأل الله أن يبارك فيها وينفع بها.'
+    : 'تقديرًا لجهده المتميّز وحرصه على حفظ كتاب الله تعالى والتزامه وتفوّقه، نسأل الله أن يبارك فيه وينفع به.'
+}
 
 export function fmtArabicDate(d: string) {
   const s = String(d || '').slice(0, 10)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return ''
-  try {
-    return new Date(s + 'T12:00:00').toLocaleDateString('ar-EG', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    })
-  } catch {
-    return s
-  }
+  const months = [
+    'يناير',
+    'فبراير',
+    'مارس',
+    'أبريل',
+    'مايو',
+    'يونيو',
+    'يوليو',
+    'أغسطس',
+    'سبتمبر',
+    'أكتوبر',
+    'نوفمبر',
+    'ديسمبر',
+  ]
+  const [y, m, day] = s.split('-').map(Number)
+  return `${day} ${months[m - 1]} ${y}`
 }
 
 export function fmtShortDate(d: string) {
@@ -93,12 +110,6 @@ export function fmtShortDate(d: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return ''
   const [y, m, day] = s.split('-')
   return `${day}/${m}/${y}`
-}
-
-export function subtitleFor(data: CertificateData) {
-  if (data.memorized?.trim()) return data.memorized.trim()
-  if (data.progress?.trim()) return data.progress.trim()
-  return ''
 }
 
 export function whatsappMessage(o: { studentName: string; gender: Gender; url: string }) {
@@ -111,6 +122,6 @@ export function whatsappMessage(o: { studentName: string; gender: Gender; url: s
     '',
     `رابط الشهادة: ${o.url}`,
     '',
-    `بارك الله فيه${o.gender === 'female' ? 'ا' : ''} ${pron} 🤲`,
+    `بارك الله فيه${o.gender === 'female' ? 'ا' : ''} ${pron} 🤲`.replace('فيهه', 'فيه'),
   ].join('\n')
 }
