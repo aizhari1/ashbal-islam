@@ -29,11 +29,12 @@ jobs:
         run: |
           mkdir -p keystore
           base64 -d keystore/ashbal-release.jks.b64 > keystore/ashbal-release.jks
+          ls -la keystore/
 
       - name: Install Pillow
-        run: pip install pillow
+        run: pip install --quiet pillow
 
-      - name: Build launcher from official Ashbal logo
+      - name: Generate launcher icons from Ashbal logo
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -42,8 +43,9 @@ jobs:
 
           candidates = [
             Path('public/logo.jpg'),
-            Path('assets/generated/logo.jpg'),
             Path('public/icon-512.png'),
+            Path('assets/generated/logo.jpg'),
+            Path('assets/generated/icon-512.png'),
           ]
           src = next((p for p in candidates if p.exists()), None)
           if src is None:
@@ -58,7 +60,6 @@ jobs:
             r, g, b, a = px[x, y]
             return r > 248 and g > 248 and b > 248
 
-          # قص الهوامش البيضا
           top = 0
           while top < h and all(is_bg(x, top) for x in range(0, w, 4)):
             top += 1
@@ -71,17 +72,19 @@ jobs:
           right = w - 1
           while right > left and all(is_bg(right, y) for y in range(top, bottom, 4)):
             right -= 1
-          pad = 6
-          left = max(0, left - pad)
-          top = max(0, top - pad)
-          right = min(w - 1, right + pad)
-          bottom = min(h - 1, bottom + pad)
-          cropped = logo.crop((left, top, right + 1, bottom + 1))
+          pad = 8
+          cropped = logo.crop((
+            max(0, left - pad),
+            max(0, top - pad),
+            min(w, right + 1 + pad),
+            min(h, bottom + 1 + pad),
+          ))
 
           size = 512
+          # خلفية بيضاء تناسب اللوجو الرسمي (مصحف + شمس + اسم)
           canvas = Image.new('RGBA', (size, size), (255, 255, 255, 255))
           cw, ch = cropped.size
-          scale = min((size * 0.9) / cw, (size * 0.9) / ch)
+          scale = min((size * 0.88) / cw, (size * 0.88) / ch)
           nw, nh = max(1, int(cw * scale)), max(1, int(ch * scale))
           resized = cropped.resize((nw, nh), Image.Resampling.LANCZOS)
           canvas.paste(resized, ((size - nw) // 2, (size - nh) // 2), resized)
@@ -101,7 +104,6 @@ jobs:
             ico.save(out / 'ic_launcher.png')
             ico.save(out / 'ic_launcher_round.png')
 
-          # ممنوع anydpi adaptive يكسر الأيقونة
           anydpi = base / 'mipmap-anydpi-v26'
           if anydpi.exists():
             for f in list(anydpi.glob('*')):
@@ -114,7 +116,7 @@ jobs:
           Path('public').mkdir(exist_ok=True)
           canvas.convert('RGB').save('public/icon-512.png')
           canvas.resize((192, 192), Image.Resampling.LANCZOS).convert('RGB').save('public/icon-192.png')
-          print('OK from', src, 'cropped', cropped.size)
+          print('OK launcher from', src, 'cropped', cropped.size)
           PY
 
       - name: Setup Android SDK path
@@ -155,16 +157,17 @@ jobs:
           echo "sdk.dir=${ANDROID_HOME}" > local.properties
           ./gradlew assembleRelease --no-daemon --stacktrace
 
-      - name: Rename APK
+      - name: Package APK
         run: |
           mkdir -p dist
           APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
-          cp "$APK" dist/ashbal-islam-v1.0.7.apk
+          cp "$APK" dist/ashbal-islam-v1.0.8.apk
           ls -la dist/
+          unzip -l dist/ashbal-islam-v1.0.8.apk | grep -E 'ic_launcher|AndroidManifest' | head -20
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ashbal-islam-apk
-          path: dist/ashbal-islam-v1.0.7.apk
+          path: dist/ashbal-islam-v1.0.8.apk
           if-no-files-found: error
