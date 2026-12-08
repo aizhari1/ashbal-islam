@@ -18,6 +18,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Decode release keystore
         working-directory: android
         run: |
@@ -25,21 +29,22 @@ jobs:
           base64 -d keystore/ashbal-release.jks.b64 > keystore/ashbal-release.jks
           ls -la keystore/ashbal-release.jks
 
+      - name: Install Pillow
+        run: pip install pillow
+
       - name: Generate launcher icons from logo
         run: |
-          python3 - <<'PY'
+          python - <<'PY'
           from pathlib import Path
           import urllib.request
-          try:
-            from PIL import Image
-          except ImportError:
-            import subprocess, sys
-            subprocess.check_call([sys.executable, '-m', 'pip', 'install', 'pillow', '-q', '--break-system-packages'])
-            from PIL import Image
-          src = Path('public/icon-512.png')
-          if not src.exists():
-            src = Path('assets/generated/icon-512.png')
-          if not src.exists():
+          from PIL import Image
+          candidates = [
+            Path('public/icon-512.png'),
+            Path('assets/generated/icon-512.png'),
+            Path('public/icon-192.png'),
+          ]
+          src = next((p for p in candidates if p.exists()), None)
+          if src is None:
             urllib.request.urlretrieve('https://ashbal-islam.vercel.app/icon-512.png', '/tmp/icon.png')
             src = Path('/tmp/icon.png')
           img = Image.open(src).convert('RGBA')
@@ -51,7 +56,7 @@ jobs:
             r = img.resize((size, size), Image.Resampling.LANCZOS)
             r.save(out / 'ic_launcher.png')
             r.save(out / 'ic_launcher_round.png')
-          print('icons ready', list(sizes))
+          print('icons ready from', src)
           PY
 
       - name: Setup Android SDK path
@@ -80,6 +85,8 @@ jobs:
         run: |
           sed -i 's|android:icon="@drawable/ic_launcher"|android:icon="@mipmap/ic_launcher"|g' android/app/src/main/AndroidManifest.xml
           sed -i 's|android:roundIcon="@drawable/ic_launcher"|android:roundIcon="@mipmap/ic_launcher_round"|g' android/app/src/main/AndroidManifest.xml
+          sed -i 's|android:roundIcon="@mipmap/ic_launcher"|android:roundIcon="@mipmap/ic_launcher_round"|g' android/app/src/main/AndroidManifest.xml
+          grep -E 'android:icon|android:roundIcon' android/app/src/main/AndroidManifest.xml
 
       - name: Create Gradle wrapper
         working-directory: android
