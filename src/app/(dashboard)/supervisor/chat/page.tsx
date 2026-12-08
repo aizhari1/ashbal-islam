@@ -1,7 +1,10 @@
 import { createClient } from '@/lib/supabase/server'
+import { serviceClient } from '@/lib/supabase/service'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { ChatBox } from '@/app/(dashboard)/admin/chat/ChatBox'
+
+export const dynamic = 'force-dynamic'
 
 export default async function SupervisorChatPage() {
   const supabase = await createClient()
@@ -13,24 +16,32 @@ export default async function SupervisorChatPage() {
   const { data: profile } = await supabase.from('profiles').select('role, full_name').eq('id', user.id).single()
   if (profile && profile.role !== 'supervisor' && profile.role !== 'admin') redirect('/login')
 
-  const { data: admins } = await supabase
+  let sb: any
+  try {
+    sb = serviceClient()
+  } catch {
+    sb = supabase
+  }
+
+  const { data: admins } = await sb
     .from('profiles')
     .select('id, full_name, code, role')
     .eq('role', 'admin')
-    .limit(5)
+    .order('full_name')
+    .limit(10)
 
   const peerId = admins?.[0]?.id || ''
 
   let messages: any[] = []
   if (peerId) {
     const thread = [user.id, peerId].sort().join(':')
-    const { data } = await supabase
+    const { data } = await sb
       .from('activity_log')
       .select('id, actor_id, details, created_at')
       .eq('action', 'chat_message')
       .eq('entity_id', thread)
       .order('created_at', { ascending: true })
-      .limit(200)
+      .limit(300)
     messages = data || []
   }
 
@@ -50,8 +61,14 @@ export default async function SupervisorChatPage() {
         </div>
       </header>
 
+      {!peerId && (
+        <p className="text-center text-[13px] py-10 px-4" style={{ color: '#ba1a1a' }}>
+          مفيش حساب إدارة مربوط — تأكد إن في بروفايل role = admin
+        </p>
+      )}
+
       <div className="flex-1 overflow-y-auto px-3 space-y-2 pb-2">
-        {messages.length === 0 && (
+        {peerId && messages.length === 0 && (
           <p className="text-center text-[12px] py-8" style={{ color: '#6f7974' }}>
             لا رسائل بعد — اكتب رسالة للإدارة
           </p>
@@ -69,7 +86,7 @@ export default async function SupervisorChatPage() {
                   border: mine ? 'none' : '1px solid rgba(18,61,50,0.08)',
                 }}
               >
-                <p className="text-[13px] whitespace-pre-wrap">{d.body}</p>
+                <p className="text-[13px] whitespace-pre-wrap leading-relaxed">{d.body}</p>
                 <p className="text-[9px] mt-1 opacity-70">{m.created_at?.slice(11, 16)}</p>
               </div>
             </div>
@@ -78,7 +95,7 @@ export default async function SupervisorChatPage() {
       </div>
 
       {peerId && (
-        <div className="shrink-0 border-t px-3 py-2 bg-white">
+        <div className="px-3 py-3 shrink-0 border-t" style={{ borderColor: '#e5efe8', background: '#fff' }}>
           <ChatBox peerId={peerId} />
         </div>
       )}
