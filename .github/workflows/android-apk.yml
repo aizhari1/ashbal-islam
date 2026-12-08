@@ -13,57 +13,41 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Setup Android SDK path
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
-          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          echo "ANDROID_HOME=${ANDROID_HOME}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${ANDROID_HOME}" >> "$GITHUB_ENV"
+          echo "${ANDROID_HOME}/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "${ANDROID_HOME}/platform-tools" >> "$GITHUB_PATH"
+          # runners ship cmdline-tools under versioned folders sometimes
+          if [ ! -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            CT=$(ls -d ${ANDROID_HOME}/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)
+            if [ -n "$CT" ]; then
+              echo "$(dirname "$CT")" >> "$GITHUB_PATH"
+            fi
+          fi
 
       - name: Install SDK packages
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          SM=$(command -v sdkmanager || true)
+          if [ -z "$SM" ]; then
+            SM=$(ls ${ANDROID_HOME}/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)
+          fi
+          echo "sdkmanager=$SM"
+          yes | "$SM" --licenses >/dev/null || true
+          "$SM" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
-      - name: Ensure launcher icons
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          try:
-            from PIL import Image
-          except ImportError:
-            import subprocess, sys
-            subprocess.check_call([sys.executable, '-m', 'pip', 'install', 'pillow', '-q'])
-            from PIL import Image
-          src = Path('public/icons/icon-512.png')
-          if not src.exists():
-            src = Path('public/icons/icon-192.png')
-          img = Image.open(src).convert('RGBA')
-          sizes = {'mipmap-mdpi':48,'mipmap-hdpi':72,'mipmap-xhdpi':96,'mipmap-xxhdpi':144,'mipmap-xxxhdpi':192}
-          base = Path('android/app/src/main/res')
-          for folder, size in sizes.items():
-            out = base / folder
-            out.mkdir(parents=True, exist_ok=True)
-            r = img.resize((size, size), Image.Resampling.LANCZOS)
-            r.save(out / 'ic_launcher.png')
-            r.save(out / 'ic_launcher_round.png')
-          print('icons ready')
-          PY
-
-      - name: Gradle wrapper
+      - name: Create Gradle wrapper
         working-directory: android
         run: |
           if [ ! -f gradlew ]; then
-            gradle wrapper --gradle-version 8.10.2 || true
-          fi
-          if [ ! -f gradlew ]; then
-            curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.10.2-bin.zip
-            sudo unzip -q /tmp/gradle.zip -d /opt
+            curl -fsSL -o /tmp/gradle-8.10.2-bin.zip https://services.gradle.org/distributions/gradle-8.10.2-bin.zip
+            sudo unzip -q /tmp/gradle-8.10.2-bin.zip -d /opt
             /opt/gradle-8.10.2/bin/gradle wrapper --gradle-version 8.10.2
           fi
           chmod +x gradlew
@@ -71,7 +55,7 @@ jobs:
       - name: Build release APK
         working-directory: android
         run: |
-          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          echo "sdk.dir=${ANDROID_HOME}" > local.properties
           ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Upload APK
