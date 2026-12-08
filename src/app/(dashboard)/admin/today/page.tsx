@@ -5,7 +5,6 @@ import { serviceClient } from '@/lib/supabase/service'
 import { todayKey } from '@/lib/dues'
 
 export const dynamic = 'force-dynamic'
-const DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
 const zoomOf = (n: string | null) => (n ? (n.match(/ZOOM=(\S+)/) || [])[1] || null : null)
 
 export default async function TodayPage() {
@@ -51,29 +50,40 @@ export default async function TodayPage() {
         <div>
           <h1 className="text-[16px] font-bold">مواعيد حلقات اليوم</h1>
           <p className="text-[11px]" style={{ color: '#6f7974' }}>
-            {DAYS[dow]} {today} · مرتبة بالوقت
+            اضغط على الطالب → حضور وتقييم في شاشة واحدة
           </p>
         </div>
       </header>
+
       <main className="px-4 space-y-2">
+        <div
+          className="rounded-2xl p-3 text-[12px] leading-relaxed"
+          style={{ background: '#e8f7f0', color: '#176b52' }}
+        >
+          <b>طريقة الاستخدام:</b> اضغط على اسم الطالب (مثل حمزة أحمد الساعة 21).
+          هتفتح شاشة واحدة فيها: حضور المعلم · حضور الطالب · تقييم الحلقة (كاميرا / تفاعل / أداء).
+        </div>
+
         <p className="text-[12px]" style={{ color: '#6f7974' }}>
           {entries?.length || 0} حصة مجدولة · {finished} اتسجّل لها حضور/غياب
-          <br />
-          <b>اضغط على الطالب</b> → تقييم الحصة + تحضير/تغييب
         </p>
+
         {(entries || []).map((e: any) => {
           const st = status.get(e.student_id)
           const zoom = zoomOf(e.notes)
-          const href = e.student_id ? `/admin/session-desk?student=${e.student_id}` : null
+          const time = (e.start_time || '').slice(0, 5) || ''
+          const href = e.student_id
+            ? `/admin/session-desk?student=${e.student_id}${time ? `&time=${encodeURIComponent(time)}` : ''}`
+            : null
           const inner = (
             <>
-              <div className="flex justify-between">
-                <p className="font-bold">{e.students?.name || '—'}</p>
-                <span className="font-bold" style={{ color: '#176b52' }} dir="ltr">
-                  {(e.start_time || '').slice(0, 5) || '—'}
+              <div className="flex justify-between items-start gap-2">
+                <p className="font-bold text-[14px]">{e.students?.name || '—'}</p>
+                <span className="font-bold shrink-0" style={{ color: '#176b52' }} dir="ltr">
+                  {time || '—'}
                 </span>
               </div>
-              <p className="text-[11px]" style={{ color: '#6f7974' }}>
+              <p className="text-[11px] mt-0.5" style={{ color: '#6f7974' }}>
                 {e.teachers?.name || 'بدون معلم'} · {e.duration_minutes || 30} دقيقة
                 {e.students?.code ? ` · ${e.students.code}` : ''}
               </p>
@@ -82,8 +92,11 @@ export default async function TodayPage() {
           return (
             <div key={e.id} className="card p-3 text-[13px]">
               {href ? (
-                <Link href={href} className="block">
+                <Link href={href} className="block active:opacity-80">
                   {inner}
+                  <p className="text-[11px] font-bold mt-1.5" style={{ color: '#176b52' }}>
+                    اضغط للتقييم والحضور ‹
+                  </p>
                 </Link>
               ) : (
                 inner
@@ -101,6 +114,7 @@ export default async function TodayPage() {
                     rel="noreferrer"
                     className="text-[12px] font-semibold"
                     style={{ color: '#176b52' }}
+                    onClick={(e) => e.stopPropagation()}
                   >
                     رابط الحلقة ↗
                   </a>
@@ -109,14 +123,18 @@ export default async function TodayPage() {
             </div>
           )
         })}
+
         {(!entries || entries.length === 0) && (
           <p className="card p-6 text-center text-[13px]" style={{ color: '#6f7974' }}>
             لا حصص مجدولة النهاردة
           </p>
         )}
-        <Link href="/admin/fixed-schedule" className="btn-primary block text-center py-2.5 mt-2 text-[13px]">
-          تعديل المواعيد الثابتة
-        </Link>
+
+        {role === 'admin' && (
+          <Link href="/admin/fixed-schedule" className="btn-primary block text-center py-2.5 mt-2 text-[13px]">
+            تعديل المواعيد الثابتة
+          </Link>
+        )}
       </main>
     </div>
   )

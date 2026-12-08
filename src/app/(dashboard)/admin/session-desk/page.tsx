@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { recordAttendance } from '@/app/actions/attendance'
 import { saveSessionTeacherEval } from '@/app/(dashboard)/admin/session-eval/actions'
+import { logTeacherAbsence } from '@/app/(dashboard)/admin/teacher-absences/actions'
 import { todayKey } from '@/lib/dues'
 
 type Student = {
@@ -16,20 +17,68 @@ type Student = {
   teachers?: { id: string; name: string } | null
 }
 
+const STUDENT_STATUSES = ['حاضر', 'متأخر', 'غائب', 'بعذر'] as const
+const PERF_LABELS = ['ضعيف', 'مقبول', 'جيد', 'ممتاز', 'متميز']
+
+function Chip({
+  active,
+  onClick,
+  children,
+  tone = 'green',
+  disabled,
+}: {
+  active?: boolean
+  onClick: () => void
+  children: React.ReactNode
+  tone?: 'green' | 'red' | 'amber'
+  disabled?: boolean
+}) {
+  const colors =
+    tone === 'red'
+      ? { onBg: '#ffdad6', onBorder: '#f5b8b2', onText: '#ba1a1a' }
+      : tone === 'amber'
+        ? { onBg: '#fff4d6', onBorder: '#e8c96a', onText: '#755b1b' }
+        : { onBg: '#e8f7f0', onBorder: '#a8d5c4', onText: '#176b52' }
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="rounded-xl px-3 py-2.5 text-[13px] font-bold border transition-colors"
+      style={{
+        background: active ? colors.onBg : '#fff',
+        borderColor: active ? colors.onBorder : '#e5efe8',
+        color: active ? colors.onText : '#3f4944',
+        opacity: disabled ? 0.5 : 1,
+      }}
+    >
+      {children}
+    </button>
+  )
+}
+
 function SessionDeskInner() {
   const sp = useSearchParams()
   const studentId = sp.get('student') || ''
+  const slot = sp.get('time') || ''
   const [student, setStudent] = useState<Student | null>(null)
   const [loading, setLoading] = useState(true)
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [pending, start] = useTransition()
 
+  // 1) معلم
+  const [teacherPresent, setTeacherPresent] = useState<'حضر' | 'غاب' | null>(null)
+
+  // 2) طالب
+  const [todayStatus, setTodayStatus] = useState<string | null>(null)
+
+  // 3) أداء الحلقة
   const [camera, setCamera] = useState<'مفتوحة' | 'مغلقة' | 'جزئي'>('مفتوحة')
+  const [interaction, setInteraction] = useState(4)
   const [performance, setPerformance] = useState(4)
   const [quality, setQuality] = useState(4)
   const [notes, setNotes] = useState('')
   const [sessionDate, setSessionDate] = useState(todayKey())
-  const [todayStatus, setTodayStatus] = useState<string | null>(null)
 
   useEffect(() => {
     if (!studentId) {
@@ -39,7 +88,7 @@ function SessionDeskInner() {
     const sb = createClient()
     ;(async () => {
       setLoading(true)
-      const [{ data: s }, { data: att }] = await Promise.all([
+      const [{ data: s }, { data: att }, { data: abs }] = await Promise.all([
         sb
           .from('students')
           .select('id, name, code, teacher_id, teachers(id, name)')
@@ -53,14 +102,28 @@ function SessionDeskInner() {
           .order('created_at', { ascending: false })
           .limit(1)
           .maybeSingle(),
+        sb
+          .from('activity_log')
+          .select('id, details')
+          .eq('action', 'teacher_absence')
+          .gte('created_at', `${todayKey()}T00:00:00`)
+          .limit(30),
       ])
       setStudent((s as any) || null)
       setTodayStatus(att?.status || null)
+      const tid = (s as any)?.teacher_id
+      if (tid && abs) {
+        const hit = abs.some((row: any) => {
+          const d = row.details || {}
+          return d.teacher_id === tid && (d.absence_date === todayKey() || !d.absence_date)
+        })
+        if (hit) setTeacherPresent('غاب')
+      }
       setLoading(false)
     })()
   }, [studentId])
 
-  function markAttendance(status: string) {
+  function markStudent(status: string) {
     if (!student) return
     setMsg(null)
     start(async () => {
@@ -68,18 +131,44 @@ function SessionDeskInner() {
         student_id: student.id,
         teacher_id: student.teacher_id,
         status,
-        notes: 'من مكتب الحصة (إشراف/إدارة)',
+        notes: 'من تقييم الحلقة (إشراف)',
       })
       if ((r as any)?.error) {
         setMsg({ type: 'err', text: (r as any).error })
         return
       }
       setTodayStatus(status)
-      setMsg({ type: 'ok', text: `تم تسجيل: ${status}` })
+      setMsg({ type: 'ok', text: `حضور الطالب: ${status}` })
     })
   }
 
-  function submitEval(e: React.FormEvent) {
+  function markTeacher(kind: 'حضر' | 'غاب') {
+    if (!student?.teacher_id) {
+      setMsg({ type: 'err', text: 'لا يوجد معلم مرتبط بالطالب' })
+      return
+    }
+    setMsg(null)
+    if (kind === 'حضر') {
+      setTeacherPresent('حضر')
+      setMsg({ type: 'ok', text: 'تم تسجيل حضور المعلم' })
+      return
+    }
+    start(async () => {
+      const fd = new FormData()
+      fd.set('teacher_id', student.teacher_id!)
+      fd.set('absence_date', sessionDate || todayKey())
+      fd.set('reason', `غياب من تقييم حلقة ${student.name}${slot ? ` · ${slot}` : ''}`)
+      const r = await logTeacherAbsence(fd)
+      if ((r as any)?.error) {
+        setMsg({ type: 'err', text: (r as any).error })
+        return
+      }
+      setTeacherPresent('غاب')
+      setMsg({ type: 'ok', text: (r as any)?.message || 'تم تسجيل غياب المعلم' })
+    })
+  }
+
+  function saveAll(e: React.FormEvent) {
     e.preventDefault()
     if (!student?.teacher_id) {
       setMsg({ type: 'err', text: 'لا يوجد معلم مرتبط بالطالب' })
@@ -93,15 +182,22 @@ function SessionDeskInner() {
     fd.set('camera', camera)
     fd.set('performance', String(performance))
     fd.set('quality', String(quality))
-    fd.set('notes', notes)
+    const extra = [
+      notes.trim(),
+      `التفاعل: ${PERF_LABELS[interaction - 1] || interaction}`,
+      teacherPresent ? `المعلم: ${teacherPresent}` : '',
+      todayStatus ? `الطالب: ${todayStatus}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    fd.set('notes', extra)
     start(async () => {
       const r = await saveSessionTeacherEval(fd)
       if ((r as any)?.error) {
         setMsg({ type: 'err', text: (r as any).error })
         return
       }
-      setMsg({ type: 'ok', text: (r as any)?.message || 'تم حفظ تقييم الحصة' })
-      setNotes('')
+      setMsg({ type: 'ok', text: (r as any)?.message || 'تم حفظ تقييم الحلقة — هيظهر للإدارة والمعلم' })
     })
   }
 
@@ -109,7 +205,7 @@ function SessionDeskInner() {
     return (
       <div className="p-6">
         <p className="text-center text-[14px]" style={{ color: '#6f7974' }}>
-          اختَر طالبًا من مواعيد اليوم
+          اضغط على طالب من مواعيد اليوم
         </p>
         <Link href="/admin/today" className="btn-primary block text-center mt-4 py-3">
           مواعيد اليوم
@@ -153,61 +249,97 @@ function SessionDeskInner() {
             {student.name}
           </h1>
           <p className="text-[11px]" style={{ color: '#6f7974' }}>
+            {slot ? `الساعة ${slot} · ` : ''}
             {student.code || '—'} · المعلم: {teacherName}
           </p>
         </div>
       </header>
 
-      <main className="px-4 space-y-3">
+      <main className="px-4 space-y-3 pb-8">
+        <p className="text-[12px] text-center rounded-xl py-2 px-3" style={{ background: '#e8f7f0', color: '#176b52' }}>
+          كل حاجة في مكان واحد: حضور المعلم · حضور الطالب · تقييم الحلقة
+        </p>
+
         {msg && (
           <p
             className="text-center text-[13px] font-bold rounded-xl py-2"
             style={{
               background: msg.type === 'ok' ? '#e8f7f0' : '#ffdad6',
-              color: msg.type === 'ok' ? '#176b52' : '#93000a',
+              color: msg.type === 'ok' ? '#176b52' : '#ba1a1a',
             }}
           >
             {msg.text}
           </p>
         )}
 
-        <section className="card p-4 space-y-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[13px] font-bold">تحضير / تغييب الطالب</h2>
-            {todayStatus && (
-              <span
-                className="text-[11px] font-bold px-2 py-0.5 rounded-full"
-                style={{
-                  background: todayStatus === 'غائب' ? '#ffdad6' : '#e8f7f0',
-                  color: todayStatus === 'غائب' ? '#ba1a1a' : '#176b52',
-                }}
-              >
-                اليوم: {todayStatus}
-              </span>
-            )}
+        {/* 1) المعلم */}
+        <section className="card p-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <span className="material-symbols-outlined" style={{ color: '#176b52' }}>
+              school
+            </span>
+            <h2 className="text-[14px] font-bold">1) حضور المعلم</h2>
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            {(['حاضر', 'متأخر', 'غائب'] as const).map((st) => (
-              <button
+          <p className="text-[11px]" style={{ color: '#6f7974' }}>
+            {teacherName}
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <Chip
+              active={teacherPresent === 'حضر'}
+              onClick={() => markTeacher('حضر')}
+              disabled={pending}
+            >
+              حضر ✓
+            </Chip>
+            <Chip
+              active={teacherPresent === 'غاب'}
+              onClick={() => markTeacher('غاب')}
+              tone="red"
+              disabled={pending}
+            >
+              غاب ✕
+            </Chip>
+          </div>
+        </section>
+
+        {/* 2) الطالب */}
+        <section className="card p-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <span className="material-symbols-outlined" style={{ color: '#176b52' }}>
+              person
+            </span>
+            <h2 className="text-[14px] font-bold">2) حضور الطالب</h2>
+          </div>
+          {todayStatus && (
+            <p className="text-[12px]">
+              المسجّل الآن:{' '}
+              <b style={{ color: todayStatus === 'غائب' ? '#ba1a1a' : '#176b52' }}>{todayStatus}</b>
+            </p>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            {STUDENT_STATUSES.map((st) => (
+              <Chip
                 key={st}
-                type="button"
+                active={todayStatus === st}
+                onClick={() => markStudent(st)}
+                tone={st === 'غائب' ? 'red' : st === 'بعذر' || st === 'متأخر' ? 'amber' : 'green'}
                 disabled={pending}
-                onClick={() => markAttendance(st)}
-                className="py-2.5 rounded-xl text-[13px] font-bold border"
-                style={{
-                  background: todayStatus === st ? (st === 'غائب' ? '#ffdad6' : '#e8f7f0') : '#fff',
-                  borderColor: st === 'غائب' ? '#f5b8b2' : '#cde8dc',
-                  color: st === 'غائب' ? '#ba1a1a' : '#176b52',
-                }}
               >
                 {st}
-              </button>
+              </Chip>
             ))}
           </div>
         </section>
 
-        <form onSubmit={submitEval} className="card p-4 space-y-3">
-          <h2 className="text-[13px] font-bold">تقييم حصة المعلم</h2>
+        {/* 3) تقييم الحلقة */}
+        <form onSubmit={saveAll} className="card p-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <span className="material-symbols-outlined" style={{ color: '#176b52' }}>
+              rate_review
+            </span>
+            <h2 className="text-[14px] font-bold">3) تقييم أداء الحلقة</h2>
+          </div>
+
           <div>
             <label className="text-[11px] font-bold block mb-1">تاريخ الحصة</label>
             <input
@@ -218,92 +350,74 @@ function SessionDeskInner() {
               required
             />
           </div>
+
           <div>
-            <label className="text-[11px] font-bold block mb-1">الكاميرا</label>
+            <p className="text-[12px] font-bold mb-1.5">الكاميرا</p>
             <div className="grid grid-cols-3 gap-2">
-              {(['مفتوحة', 'مغلقة', 'جزئي'] as const).map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setCamera(c)}
-                  className="py-2 rounded-xl text-[12px] font-bold border"
-                  style={{
-                    background: camera === c ? '#e8f7f0' : '#fff',
-                    borderColor: '#cde8dc',
-                    color: '#176b52',
-                  }}
-                >
+              {(['مفتوحة', 'جزئي', 'مغلقة'] as const).map((c) => (
+                <Chip key={c} active={camera === c} onClick={() => setCamera(c)} tone={c === 'مغلقة' ? 'red' : 'green'}>
                   {c}
-                </button>
+                </Chip>
               ))}
             </div>
           </div>
+
           <div>
-            <label className="text-[11px] font-bold block mb-1">الأداء ({performance}/5)</label>
-            <input
-              type="range"
-              min={1}
-              max={5}
-              value={performance}
-              onChange={(e) => setPerformance(Number(e.target.value))}
-              className="w-full"
-            />
+            <p className="text-[12px] font-bold mb-1.5">التفاعل مع الطالب</p>
+            <div className="grid grid-cols-5 gap-1.5">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Chip key={n} active={interaction === n} onClick={() => setInteraction(n)}>
+                  {PERF_LABELS[n - 1]}
+                </Chip>
+              ))}
+            </div>
           </div>
+
           <div>
-            <label className="text-[11px] font-bold block mb-1">الجودة ({quality}/5)</label>
-            <input
-              type="range"
-              min={1}
-              max={5}
-              value={quality}
-              onChange={(e) => setQuality(Number(e.target.value))}
-              className="w-full"
-            />
+            <p className="text-[12px] font-bold mb-1.5">أداء الحصة</p>
+            <div className="grid grid-cols-5 gap-1.5">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Chip key={n} active={performance === n} onClick={() => setPerformance(n)}>
+                  {n}
+                </Chip>
+              ))}
+            </div>
           </div>
+
+          <div>
+            <p className="text-[12px] font-bold mb-1.5">جودة الصوت / الاتصال</p>
+            <div className="grid grid-cols-5 gap-1.5">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Chip key={n} active={quality === n} onClick={() => setQuality(n)}>
+                  {n}
+                </Chip>
+              ))}
+            </div>
+          </div>
+
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             className="input w-full"
             rows={2}
-            placeholder="ملاحظات على الحصة"
+            placeholder="ملاحظة سريعة (اختياري)"
           />
-          <button type="submit" disabled={pending || !student.teacher_id} className="btn-primary w-full py-3">
-            {pending ? 'جاري الحفظ...' : 'حفظ تقييم الحصة'}
+
+          <button type="submit" disabled={pending || !student.teacher_id} className="btn-primary w-full py-3.5 text-[14px]">
+            {pending ? 'جاري الحفظ...' : 'حفظ تقييم الحلقة'}
           </button>
+          <p className="text-[10px] text-center" style={{ color: '#6f7974' }}>
+            التقييم بيتسجّل ويظهر للإدارة · ويؤثر على تقييم المعلم
+          </p>
         </form>
 
-        <section className="space-y-2">
-          <Link
-            href={`/admin/transfer?student=${student.id}`}
-            className="flex items-center gap-3 bg-white rounded-2xl p-3.5 shadow-sm"
-          >
-            <span className="material-symbols-outlined" style={{ color: '#176b52' }}>
-              swap_horiz
-            </span>
-            <span className="flex-1 text-[13px] font-bold">تغيير المعلم / النقل</span>
-            <span className="material-symbols-outlined text-[#bec9c2]">chevron_left</span>
-          </Link>
-          <Link
-            href="/admin/teacher-absences"
-            className="flex items-center gap-3 bg-white rounded-2xl p-3.5 shadow-sm"
-          >
-            <span className="material-symbols-outlined" style={{ color: '#b45309' }}>
-              event_busy
-            </span>
-            <span className="flex-1 text-[13px] font-bold">تسجيل غياب المعلم ({teacherName})</span>
-            <span className="material-symbols-outlined text-[#bec9c2]">chevron_left</span>
-          </Link>
-          <Link
-            href={`/admin/students/${student.id}`}
-            className="flex items-center gap-3 bg-white rounded-2xl p-3.5 shadow-sm"
-          >
-            <span className="material-symbols-outlined" style={{ color: '#176b52' }}>
-              person
-            </span>
-            <span className="flex-1 text-[13px] font-bold">ملف الطالب الكامل</span>
-            <span className="material-symbols-outlined text-[#bec9c2]">chevron_left</span>
-          </Link>
-        </section>
+        <Link
+          href={`/admin/students/${student.id}`}
+          className="block text-center text-[12px] font-bold py-2"
+          style={{ color: '#176b52' }}
+        >
+          فتح ملف الطالب الكامل
+        </Link>
       </main>
     </>
   )
