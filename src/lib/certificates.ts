@@ -25,7 +25,7 @@ export type CertificateData = {
   memorized: string
   progress: string
   message: string
-  issueDate: string // YYYY-MM-DD
+  issueDate: string
   signer: string
 }
 
@@ -38,7 +38,7 @@ export const CATEGORIES: { key: CertCategory; name: string }[] = [
   { key: 'kids', name: 'أطفال' },
 ]
 
-/** خلفيات عبر بروكسي نفس الدومين — تشتغل في التطبيق والمتصفح */
+/** نفس الدومين — مهم للتطبيق وhtml-to-image */
 export const OFFICIAL_BG: Record<string, string> = {
   ashbal_green: '/api/cert-asset?f=templates/green.jpg',
   ashbal_blue: '/api/cert-asset?f=templates/blue.jpg',

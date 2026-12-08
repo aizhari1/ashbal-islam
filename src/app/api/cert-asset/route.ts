@@ -12,18 +12,14 @@ const ALLOWED = new Set([
   'seal.png',
 ])
 
-/** بروكسي نفس الدومين لصور الشهادات — يحل CORS/WebView */
 export async function GET(req: NextRequest) {
   const file = String(req.nextUrl.searchParams.get('f') || '').replace(/^\/+/, '')
   if (!ALLOWED.has(file)) {
     return NextResponse.json({ error: 'not allowed' }, { status: 400 })
   }
-  const upstream = `${BASE}/${file}`
   try {
-    const r = await fetch(upstream, { cache: 'force-cache', next: { revalidate: 86400 } })
-    if (!r.ok) {
-      return NextResponse.json({ error: `upstream ${r.status}` }, { status: 502 })
-    }
+    const r = await fetch(`${BASE}/${file}`, { next: { revalidate: 86400 } })
+    if (!r.ok) return NextResponse.json({ error: `upstream ${r.status}` }, { status: 502 })
     const buf = Buffer.from(await r.arrayBuffer())
     const type = r.headers.get('content-type') || (file.endsWith('.png') ? 'image/png' : 'image/jpeg')
     return new NextResponse(buf, {

@@ -32,8 +32,9 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     const img = new Image()
     img.crossOrigin = 'anonymous'
     img.onload = () => resolve(img)
-    img.onerror = () => reject(new Error('image load failed: ' + src))
-    img.src = src
+    img.onerror = () => reject(new Error('image'))
+    // cache bust داخل التطبيق
+    img.src = src + (src.includes('?') ? '&' : '?') + 't=' + Date.now()
   })
 }
 
@@ -99,14 +100,13 @@ const LAYOUT: Record<
   },
 }
 
-/** رسم الشهادة الرسمية على Canvas — أضمن جوّه التطبيق */
 async function renderOfficialCanvas(data: CertificateData): Promise<Blob | null> {
   const bgUrl = OFFICIAL_BG[data.template]
   if (!bgUrl) return null
   try {
     const [bg, seal] = await Promise.all([
       loadImage(bgUrl),
-      loadImage(SEAL_URL).catch(() => null),
+      loadImage(SEAL_URL).catch(() => null as any),
     ])
     const canvas = document.createElement('canvas')
     canvas.width = CERT_W
@@ -127,7 +127,6 @@ async function renderOfficialCanvas(data: CertificateData): Promise<Blob | null>
       ctx.font = `bold ${lay.nameSize}px "Aref Ruqaa", "Amiri", "Traditional Arabic", serif`
       ctx.fillText(name, CERT_W / 2, CERT_H * lay.nameTop)
     }
-
     if (date) {
       const boxW = CERT_W * lay.dateWidth
       const boxX = CERT_W * lay.dateLeft + boxW / 2
@@ -138,14 +137,12 @@ async function renderOfficialCanvas(data: CertificateData): Promise<Blob | null>
       ctx.textBaseline = 'middle'
       ctx.fillText(date, boxX, boxY)
     }
-
     if (seal) {
       const s = lay.sealSize
       const sx = CERT_W * (1 - lay.sealRight) - s
       const sy = CERT_H * (1 - lay.sealBottom) - s
       ctx.drawImage(seal, sx, sy, s, s)
     }
-
     return await new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png', 0.95))
   } catch {
     return null
@@ -158,10 +155,7 @@ async function waitImages(root: HTMLElement) {
     imgs.map(
       (img) =>
         new Promise<void>((resolve) => {
-          if (img.complete && img.naturalWidth > 0) {
-            resolve()
-            return
-          }
+          if (img.complete && img.naturalWidth > 0) return resolve()
           const done = () => resolve()
           img.addEventListener('load', done, { once: true })
           img.addEventListener('error', done, { once: true })
@@ -174,7 +168,7 @@ async function waitImages(root: HTMLElement) {
   } catch {
     /* ignore */
   }
-  await new Promise((r) => setTimeout(r, 300))
+  await new Promise((r) => setTimeout(r, 250))
 }
 
 export default function ShareBar({
@@ -199,26 +193,22 @@ export default function ShareBar({
   }
 
   async function makeFile(): Promise<File | null> {
-    // 1) Canvas للشهادات الرسمية (أضمن في WebView)
     if (OFFICIAL_BG[data.template]) {
       const blob = await renderOfficialCanvas(data)
       if (blob) {
         return new File([blob], `شهادة-${data.studentName || 'اشبال'}.png`, { type: 'image/png' })
       }
     }
-
-    // 2) html-to-image كاحتياط
     const node = capRef.current?.firstElementChild as HTMLElement | null
     if (!node) return null
     await waitImages(node)
-    const base = {
+    const base: any = {
       pixelRatio: 2,
       width: CERT_W,
       height: CERT_H,
       cacheBust: true,
       includeQueryParams: true,
       useCORS: true,
-      allowTaint: false,
       style: { transform: 'none', margin: '0', opacity: '1' },
     }
     let blob: Blob | null = null
@@ -230,8 +220,7 @@ export default function ShareBar({
     if (!blob) {
       try {
         const dataUrl = await toPng(node, { ...base, skipFonts: true })
-        const res = await fetch(dataUrl)
-        blob = await res.blob()
+        blob = await (await fetch(dataUrl)).blob()
       } catch {
         blob = null
       }
@@ -244,7 +233,7 @@ export default function ShareBar({
     setMsg('')
     try {
       const file = await makeFile()
-      if (!file) throw new Error('تعذر تجهيز الصورة — جرّب تحميل صورة')
+      if (!file) throw new Error('تعذر تجهيز الصورة')
       const text = whatsappMessage({
         studentName: data.studentName,
         gender: data.gender,
@@ -257,16 +246,14 @@ export default function ShareBar({
         setMsg('تم فتح المشاركة ✓')
         return
       }
-      // تحميل ثم واتساب بالنص
       const a = document.createElement('a')
       a.href = URL.createObjectURL(file)
       a.download = file.name
       a.click()
       URL.revokeObjectURL(a.href)
-      const link = waLink(phone || '', text)
-      setTimeout(() => openExternal(link), 400)
+      setTimeout(() => openExternal(waLink(phone || '', text)), 400)
       sent()
-      setMsg('تم تحميل الصورة — افتح واتساب وأرفقها')
+      setMsg('تم تحميل الصورة — أرفقها من واتساب')
     } catch (e: any) {
       setMsg(e?.message || 'فشل الإرسال')
     } finally {
@@ -294,12 +281,12 @@ export default function ShareBar({
   }
 
   function sendLink() {
-    const text = whatsappMessage({
-      studentName: data.studentName,
-      gender: data.gender,
-      url: url(),
-    })
-    openExternal(waLink(phone || '', text))
+    openExternal(
+      waLink(
+        phone || '',
+        whatsappMessage({ studentName: data.studentName, gender: data.gender, url: url() })
+      )
+    )
     sent()
   }
 
@@ -312,7 +299,6 @@ export default function ShareBar({
 
   return (
     <div>
-      {/* حاوية التقاط: خارج الشاشة لكن مرئية للـ WebView عشان الصور تتحمّل */}
       <div
         ref={capRef}
         aria-hidden
