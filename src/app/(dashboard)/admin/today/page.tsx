@@ -114,7 +114,6 @@ export default async function TodayPage() {
                     rel="noreferrer"
                     className="text-[12px] font-semibold"
                     style={{ color: '#176b52' }}
-                    onClick={(e) => e.stopPropagation()}
                   >
                     رابط الحلقة ↗
                   </a>
