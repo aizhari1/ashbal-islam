@@ -10,16 +10,19 @@ android {
         applicationId "com.ashbal.islam"
         minSdk 24
         targetSdk 35
-        versionCode 4
-        versionName "1.0.3"
+        versionCode 5
+        versionName "1.0.4"
     }
 
     signingConfigs {
-        releaseDebug {
-            storeFile file("${System.getProperty('user.home')}/.android/debug.keystore")
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
+        release {
+            def ks = file("${rootProject.projectDir}/keystore/ashbal-release.jks")
+            if (ks.exists()) {
+                storeFile ks
+                storePassword "ashbal2024release"
+                keyAlias "ashbal"
+                keyPassword "ashbal2024release"
+            }
         }
     }
 
@@ -27,7 +30,12 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.debug
+            def ks = file("${rootProject.projectDir}/keystore/ashbal-release.jks")
+            if (ks.exists()) {
+                signingConfig signingConfigs.release
+            } else {
+                signingConfig signingConfigs.debug
+            }
         }
         debug {
             applicationIdSuffix ""
