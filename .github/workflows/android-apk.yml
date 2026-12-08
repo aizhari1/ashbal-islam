@@ -6,8 +6,6 @@ on:
     paths:
       - 'android/**'
       - '.github/workflows/android-apk.yml'
-      - 'public/icon-512.png'
-      - 'public/logo.jpg'
 
 jobs:
   build:
@@ -33,44 +31,36 @@ jobs:
       - name: Install Pillow
         run: pip install pillow
 
-      - name: Build Ashbal launcher icons (logo on green)
+      - name: Build launcher from official Ashbal logo
         run: |
           python - <<'PY'
           from pathlib import Path
-          import urllib.request
           from PIL import Image
+          import base64
 
-          candidates = [
-            Path('public/logo.jpg'),
-            Path('public/icon-512.png'),
-            Path('assets/generated/logo.jpg'),
-            Path('assets/generated/icon-512.png'),
-          ]
-          src = next((p for p in candidates if p.exists()), None)
-          if src is None:
-            urllib.request.urlretrieve('https://ashbal-islam.vercel.app/logo.png', '/tmp/logo.png')
-            src = Path('/tmp/logo.png')
-
+          b64_path = Path('android/keystore/logo-app.png.b64')
+          raw = base64.b64decode(b64_path.read_text().strip())
+          src = Path('/tmp/ashbal_logo_src.png')
+          src.write_bytes(raw)
           logo = Image.open(src).convert('RGBA')
-          # شفافية للخلفية البيضاء حوالين اللوجو
+
+          # شفافية البياض
           px = logo.load()
-          w, h = logo.size
-          for y in range(h):
-            for x in range(w):
+          for y in range(logo.height):
+            for x in range(logo.width):
               r, g, b, a = px[x, y]
-              if r > 240 and g > 240 and b > 240:
+              if r > 248 and g > 248 and b > 248:
                 px[x, y] = (r, g, b, 0)
 
           size = 512
-          canvas = Image.new('RGBA', (size, size), (0, 81, 60, 255))  # #00513c
-          scale = min((size * 0.78) / logo.width, (size * 0.78) / logo.height)
+          # خلفية بيضاء مناسبة للوجو الرسمي
+          canvas = Image.new('RGBA', (size, size), (255, 255, 255, 255))
+          scale = min((size * 0.88) / logo.width, (size * 0.88) / logo.height)
           nw, nh = max(1, int(logo.width * scale)), max(1, int(logo.height * scale))
           logo2 = logo.resize((nw, nh), Image.Resampling.LANCZOS)
-          canvas.paste(logo2, ((size - nw) // 2, (size - nh) // 2), logo2)
-
-          # foreground only (for adaptive) = logo centered on transparent
-          fg = Image.new('RGBA', (size, size), (0, 0, 0, 0))
-          fg.paste(logo2, ((size - nw) // 2, (size - nh) // 2), logo2)
+          # أعد البياض غير الشفاف للعرض على خلفية بيضاء
+          logo_w = Image.open(src).convert('RGBA').resize((nw, nh), Image.Resampling.LANCZOS)
+          canvas.paste(logo_w, ((size - nw) // 2, (size - nh) // 2), logo_w)
 
           base = Path('android/app/src/main/res')
           sizes = {
@@ -86,10 +76,7 @@ jobs:
             full = canvas.resize((s, s), Image.Resampling.LANCZOS).convert('RGBA')
             full.save(out / 'ic_launcher.png')
             full.save(out / 'ic_launcher_round.png')
-            fgs = fg.resize((s, s), Image.Resampling.LANCZOS)
-            fgs.save(out / 'ic_launcher_foreground.png')
 
-          # احذف anydpi adaptive لو بيكسر الأيقونة على بعض الأجهزة — نستخدم PNG مباشرة
           anydpi = base / 'mipmap-anydpi-v26'
           if anydpi.exists():
             for f in anydpi.glob('*.xml'):
@@ -99,7 +86,12 @@ jobs:
             except OSError:
               pass
 
-          print('launcher icons ready from', src)
+          # انسخ اللوجو أيضاً للموقع
+          public = Path('public')
+          public.mkdir(exist_ok=True)
+          canvas.resize((512, 512), Image.Resampling.LANCZOS).convert('RGB').save(public / 'icon-512.png')
+          canvas.resize((192, 192), Image.Resampling.LANCZOS).convert('RGB').save(public / 'icon-192.png')
+          print('official Ashbal logo applied')
           PY
 
       - name: Setup Android SDK path
@@ -144,12 +136,12 @@ jobs:
         run: |
           mkdir -p dist
           APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
-          cp "$APK" dist/ashbal-islam-v1.0.6.apk
+          cp "$APK" dist/ashbal-islam-v1.0.7.apk
           ls -la dist/
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ashbal-islam-apk
-          path: dist/ashbal-islam-v1.0.6.apk
+          path: dist/ashbal-islam-v1.0.7.apk
           if-no-files-found: error
