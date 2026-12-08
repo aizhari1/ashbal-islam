@@ -6,6 +6,8 @@ on:
     paths:
       - 'android/**'
       - '.github/workflows/android-apk.yml'
+      - 'public/logo.jpg'
+      - 'public/icon-512.png'
 
 jobs:
   build:
@@ -36,62 +38,83 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           from PIL import Image
-          import base64
+          import urllib.request
 
-          b64_path = Path('android/keystore/logo-app.png.b64')
-          raw = base64.b64decode(b64_path.read_text().strip())
-          src = Path('/tmp/ashbal_logo_src.png')
-          src.write_bytes(raw)
+          candidates = [
+            Path('public/logo.jpg'),
+            Path('assets/generated/logo.jpg'),
+            Path('public/icon-512.png'),
+          ]
+          src = next((p for p in candidates if p.exists()), None)
+          if src is None:
+            urllib.request.urlretrieve('https://ashbal-islam.vercel.app/logo.png', '/tmp/logo_dl.png')
+            src = Path('/tmp/logo_dl.png')
+
           logo = Image.open(src).convert('RGBA')
-
-          # شفافية البياض
+          w, h = logo.size
           px = logo.load()
-          for y in range(logo.height):
-            for x in range(logo.width):
-              r, g, b, a = px[x, y]
-              if r > 248 and g > 248 and b > 248:
-                px[x, y] = (r, g, b, 0)
+
+          def is_bg(x, y):
+            r, g, b, a = px[x, y]
+            return r > 248 and g > 248 and b > 248
+
+          # قص الهوامش البيضا
+          top = 0
+          while top < h and all(is_bg(x, top) for x in range(0, w, 4)):
+            top += 1
+          bottom = h - 1
+          while bottom > top and all(is_bg(x, bottom) for x in range(0, w, 4)):
+            bottom -= 1
+          left = 0
+          while left < w and all(is_bg(left, y) for y in range(top, bottom, 4)):
+            left += 1
+          right = w - 1
+          while right > left and all(is_bg(right, y) for y in range(top, bottom, 4)):
+            right -= 1
+          pad = 6
+          left = max(0, left - pad)
+          top = max(0, top - pad)
+          right = min(w - 1, right + pad)
+          bottom = min(h - 1, bottom + pad)
+          cropped = logo.crop((left, top, right + 1, bottom + 1))
 
           size = 512
-          # خلفية بيضاء مناسبة للوجو الرسمي
           canvas = Image.new('RGBA', (size, size), (255, 255, 255, 255))
-          scale = min((size * 0.88) / logo.width, (size * 0.88) / logo.height)
-          nw, nh = max(1, int(logo.width * scale)), max(1, int(logo.height * scale))
-          logo2 = logo.resize((nw, nh), Image.Resampling.LANCZOS)
-          # أعد البياض غير الشفاف للعرض على خلفية بيضاء
-          logo_w = Image.open(src).convert('RGBA').resize((nw, nh), Image.Resampling.LANCZOS)
-          canvas.paste(logo_w, ((size - nw) // 2, (size - nh) // 2), logo_w)
+          cw, ch = cropped.size
+          scale = min((size * 0.9) / cw, (size * 0.9) / ch)
+          nw, nh = max(1, int(cw * scale)), max(1, int(ch * scale))
+          resized = cropped.resize((nw, nh), Image.Resampling.LANCZOS)
+          canvas.paste(resized, ((size - nw) // 2, (size - nh) // 2), resized)
 
           base = Path('android/app/src/main/res')
-          sizes = {
+          dens = {
             'mipmap-mdpi': 48,
             'mipmap-hdpi': 72,
             'mipmap-xhdpi': 96,
             'mipmap-xxhdpi': 144,
             'mipmap-xxxhdpi': 192,
           }
-          for folder, s in sizes.items():
+          for folder, s in dens.items():
             out = base / folder
             out.mkdir(parents=True, exist_ok=True)
-            full = canvas.resize((s, s), Image.Resampling.LANCZOS).convert('RGBA')
-            full.save(out / 'ic_launcher.png')
-            full.save(out / 'ic_launcher_round.png')
+            ico = canvas.resize((s, s), Image.Resampling.LANCZOS).convert('RGBA')
+            ico.save(out / 'ic_launcher.png')
+            ico.save(out / 'ic_launcher_round.png')
 
+          # ممنوع anydpi adaptive يكسر الأيقونة
           anydpi = base / 'mipmap-anydpi-v26'
           if anydpi.exists():
-            for f in anydpi.glob('*.xml'):
+            for f in list(anydpi.glob('*')):
               f.unlink()
             try:
               anydpi.rmdir()
             except OSError:
               pass
 
-          # انسخ اللوجو أيضاً للموقع
-          public = Path('public')
-          public.mkdir(exist_ok=True)
-          canvas.resize((512, 512), Image.Resampling.LANCZOS).convert('RGB').save(public / 'icon-512.png')
-          canvas.resize((192, 192), Image.Resampling.LANCZOS).convert('RGB').save(public / 'icon-192.png')
-          print('official Ashbal logo applied')
+          Path('public').mkdir(exist_ok=True)
+          canvas.convert('RGB').save('public/icon-512.png')
+          canvas.resize((192, 192), Image.Resampling.LANCZOS).convert('RGB').save('public/icon-192.png')
+          print('OK from', src, 'cropped', cropped.size)
           PY
 
       - name: Setup Android SDK path
