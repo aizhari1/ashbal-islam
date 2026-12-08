@@ -50,33 +50,18 @@ export default async function TodayPage() {
         <div>
           <h1 className="text-[16px] font-bold">مواعيد حلقات اليوم</h1>
           <p className="text-[11px]" style={{ color: '#6f7974' }}>
-            اضغط على الطالب → حضور وتقييم في شاشة واحدة
+            {finished}/{(entries || []).length} مسجّلة اليوم
           </p>
         </div>
       </header>
 
       <main className="px-4 space-y-2">
-        <div
-          className="rounded-2xl p-3 text-[12px] leading-relaxed"
-          style={{ background: '#e8f7f0', color: '#176b52' }}
-        >
-          <b>طريقة الاستخدام:</b> اضغط على اسم الطالب (مثل حمزة أحمد الساعة 21).
-          هتفتح شاشة واحدة فيها: حضور المعلم · حضور الطالب · تقييم الحلقة (كاميرا / تفاعل / أداء).
-        </div>
-
-        <p className="text-[12px]" style={{ color: '#6f7974' }}>
-          {entries?.length || 0} حصة مجدولة · {finished} اتسجّل لها حضور/غياب
-        </p>
-
         {(entries || []).map((e: any) => {
-          const st = status.get(e.student_id)
+          const st = status.get(e.student_id) as string | undefined
           const zoom = zoomOf(e.notes)
           const time = (e.start_time || '').slice(0, 5) || ''
-          const href = e.student_id
-            ? `/admin/session-desk?student=${e.student_id}${time ? `&time=${encodeURIComponent(time)}` : ''}`
-            : null
-          const inner = (
-            <>
+          return (
+            <div key={e.id} className="card p-3 text-[13px]">
               <div className="flex justify-between items-start gap-2">
                 <p className="font-bold text-[14px]">{e.students?.name || '—'}</p>
                 <span className="font-bold shrink-0" style={{ color: '#176b52' }} dir="ltr">
@@ -87,21 +72,7 @@ export default async function TodayPage() {
                 {e.teachers?.name || 'بدون معلم'} · {e.duration_minutes || 30} دقيقة
                 {e.students?.code ? ` · ${e.students.code}` : ''}
               </p>
-            </>
-          )
-          return (
-            <div key={e.id} className="card p-3 text-[13px]">
-              {href ? (
-                <Link href={href} className="block active:opacity-80">
-                  {inner}
-                  <p className="text-[11px] font-bold mt-1.5" style={{ color: '#176b52' }}>
-                    اضغط للتقييم والحضور ‹
-                  </p>
-                </Link>
-              ) : (
-                inner
-              )}
-              <div className="flex items-center justify-between mt-1">
+              <div className="flex items-center justify-between mt-1.5">
                 {st ? (
                   <span className={st === 'حاضر' || st === 'متأخر' ? 'badge-ok' : 'badge-err'}>{st}</span>
                 ) : (
@@ -129,11 +100,39 @@ export default async function TodayPage() {
           </p>
         )}
 
-        {role === 'admin' && (
-          <Link href="/admin/fixed-schedule" className="btn-primary block text-center py-2.5 mt-2 text-[13px]">
-            تعديل المواعيد الثابتة
+        <Link href="/admin/fixed-schedule" className="btn-primary block text-center py-2.5 mt-3 text-[13px]">
+          تعديل المواعيد الثابتة
+        </Link>
+
+        {/* خانات التقييم والمواعيد — مستقلة زي ما كانت */}
+        <div className="card p-3 mt-2 space-y-1">
+          <p className="text-[12px] font-bold mb-1" style={{ color: '#3f4944' }}>
+            التقييم والحضور
+          </p>
+          <Link
+            href="/admin/session-eval"
+            className="block py-2.5 text-center text-[14px] font-bold"
+            style={{ color: '#755b1b' }}
+          >
+            تقييم حصة المعلم
           </Link>
-        )}
+          <div className="h-px" style={{ background: '#e0eae5' }} />
+          <Link
+            href="/admin/schedule"
+            className="block py-2.5 text-center text-[14px] font-bold"
+            style={{ color: '#176b52' }}
+          >
+            الحضور والتحضير (أرشيف الحصص)
+          </Link>
+          <div className="h-px" style={{ background: '#e0eae5' }} />
+          <Link
+            href="/admin/teacher-absences"
+            className="block py-2.5 text-center text-[14px] font-bold"
+            style={{ color: '#755b1b' }}
+          >
+            تسجيل غياب معلم
+          </Link>
+        </div>
       </main>
     </div>
   )
