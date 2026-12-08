@@ -2,12 +2,10 @@
 
 import { useEffect, useRef, useState, forwardRef } from 'react'
 import type { CertificateData } from '@/lib/certificates'
-import { BRAND, OFFICIAL_BG, fmtArabicDate, fmtShortDate, subtitleFor } from '@/lib/certificates'
+import { BRAND, OFFICIAL_BG, SEAL_URL, fmtArabicDate, fmtShortDate, subtitleFor } from '@/lib/certificates'
 
 export const CERT_W = 1123
 export const CERT_H = 794
-
-const SEAL_URL = 'https://bmemllsjduxlqmwnpfya.supabase.co/storage/v1/object/public/certificates/seal.png?v=1'
 
 const NAME_COLOR: Record<string, string> = {
   ashbal_green: '#8a6a1a',
@@ -16,17 +14,14 @@ const NAME_COLOR: Record<string, string> = {
   ashbal_turquoise: '#b07a20',
 }
 
-/** مواضع الاسم / التاريخ / الختم لكل قالب رسمي */
 const LAYOUT: Record<
   string,
   {
     nameTop: string
     nameSize: number
-    /** خانة التاريخ في القالب */
     dateBottom: string
     dateLeft: string
     dateWidth: string
-    /** موضع الختم */
     sealBottom: string
     sealRight: string
     sealSize: number
@@ -74,7 +69,6 @@ const LAYOUT: Record<
   },
 }
 
-/** شهادة رسمية: خلفية فاضية + اسم + تاريخ على الخانة + ختم */
 function OfficialCard({ data }: { data: CertificateData }) {
   const bg = OFFICIAL_BG[data.template]
   const nameColor = NAME_COLOR[data.template] || '#6b4208'
@@ -96,8 +90,6 @@ function OfficialCard({ data }: { data: CertificateData }) {
         crossOrigin="anonymous"
         style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'fill' }}
       />
-
-      {/* الاسم في الفراغ بين السطرين */}
       {name && (
         <div
           style={{
@@ -117,8 +109,6 @@ function OfficialCard({ data }: { data: CertificateData }) {
           {name}
         </div>
       )}
-
-      {/* التاريخ داخل خانة التاريخ في القالب */}
       {date && (
         <div
           style={{
@@ -138,8 +128,6 @@ function OfficialCard({ data }: { data: CertificateData }) {
           {date}
         </div>
       )}
-
-      {/* ختم الأكاديمية بجانب توقيع المدير */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={SEAL_URL}
