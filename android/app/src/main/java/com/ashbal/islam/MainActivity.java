@@ -5,12 +5,12 @@ import android.annotation.SuppressLint;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
-import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -22,7 +22,7 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
 public class MainActivity extends AppCompatActivity {
-    /** بوابة التطبيق: دخول محفوظ أو اختيار الدور مرة واحدة */
+    /** بوابة التطبيق */
     public static final String APP_URL = "https://ashbal-islam.vercel.app/app";
     private static final int REQ_NOTIF = 1001;
     private WebView webView;
@@ -36,7 +36,9 @@ public class MainActivity extends AppCompatActivity {
 
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
-        cookies.setAcceptThirdPartyCookies(webView, true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            cookies.setAcceptThirdPartyCookies(webView, true);
+        }
 
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
@@ -48,20 +50,32 @@ public class MainActivity extends AppCompatActivity {
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setAllowFileAccess(true);
         s.setAllowContentAccess(true);
-        // مهم لرسم الشهادات / html-to-image
+        // صور الشهادات من supabase + html-to-image
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            s.setSafeBrowsingEnabled(false);
+        }
+        // User-Agent أقرب لكروم عشان بعض المواقع/الـ APIs
+        String ua = s.getUserAgentString();
+        if (ua != null && !ua.contains("Chrome")) {
+            s.setUserAgentString(ua + " Chrome/120.0.0.0");
         }
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    runOnUiThread(() -> request.grant(request.getResources()));
+                    runOnUiThread(() -> {
+                        try {
+                            request.grant(request.getResources());
+                        } catch (Exception ignored) {
+                        }
+                    });
                 }
             }
         });
@@ -70,6 +84,10 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (request == null || request.getUrl() == null) return false;
+                // مهم: ماتتدخلش في تحميل الصور/الـ CSS/الـ XHR — الإطار الرئيسي فقط
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && !request.isForMainFrame()) {
+                    return false;
+                }
                 return handleUri(request.getUrl());
             }
 
@@ -78,6 +96,11 @@ public class MainActivity extends AppCompatActivity {
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 if (url == null) return false;
                 return handleUri(Uri.parse(url));
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                super.onPageStarted(view, url, favicon);
             }
         });
 
@@ -90,42 +113,59 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /** روابط واتساب / تليفون / خارجية → تطبيق النظام، مش جوّه الـ WebView */
+    /**
+     * روابط واتساب / تليفون فقط → تطبيق خارجي.
+     * supabase + vercel + الدومين يفضلوا جوّه الـ WebView (صور الشهادات).
+     */
     private boolean handleUri(Uri uri) {
         String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";
         String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
 
-        boolean external =
-                scheme.equals("whatsapp")
-                        || scheme.equals("intent")
-                        || scheme.equals("tel")
-                        || scheme.equals("mailto")
-                        || scheme.equals("sms")
-                        || host.equals("wa.me")
-                        || host.equals("api.whatsapp.com")
-                        || host.equals("web.whatsapp.com")
-                        || host.endsWith("whatsapp.com");
-
-        // أي رابط مش على دومين التطبيق → خارجي
-        if (!external && (scheme.equals("http") || scheme.equals("https"))) {
-            boolean sameApp =
-                    host.contains("ashbal-islam")
-                            || host.contains("vercel.app")
-                            || host.contains("supabase.co");
-            if (!sameApp) external = true;
-        }
-
-        if (external) {
-            try {
-                Intent intent = new Intent(Intent.ACTION_VIEW, uri);
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(intent);
-            } catch (ActivityNotFoundException e) {
-                Toast.makeText(this, "مفيش تطبيق يفتح الرابط ده", Toast.LENGTH_SHORT).show();
+        // ابقَ جوّه التطبيق
+        if (scheme.equals("http") || scheme.equals("https")) {
+            if (host.isEmpty()) return false;
+            if (host.contains("ashbal-islam")
+                    || host.contains("vercel.app")
+                    || host.contains("supabase.co")
+                    || host.contains("googleapis.com")
+                    || host.contains("gstatic.com")
+                    || host.contains("google.com")
+                    || host.contains("jsdelivr.net")
+                    || host.contains("cdn.jsdelivr.net")) {
+                return false; // حمّل جوّه WebView
             }
+            // واتساب ويب
+            if (host.equals("wa.me")
+                    || host.contains("whatsapp.com")
+                    || host.equals("api.whatsapp.com")) {
+                openExternal(uri);
+                return true;
+            }
+            // أي موقع تاني: افتح خارجي عشان ما يكسرش الجلسة
+            openExternal(uri);
             return true;
         }
+
+        if (scheme.equals("whatsapp")
+                || scheme.equals("intent")
+                || scheme.equals("tel")
+                || scheme.equals("mailto")
+                || scheme.equals("sms")) {
+            openExternal(uri);
+            return true;
+        }
+
         return false;
+    }
+
+    private void openExternal(Uri uri) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "مفيش تطبيق يفتح الرابط ده", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void requestNotificationPermission() {

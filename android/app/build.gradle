@@ -10,11 +10,10 @@ android {
         applicationId "com.ashbal.islam"
         minSdk 24
         targetSdk 35
-        versionCode 3
-        versionName "1.0.2"
+        versionCode 4
+        versionName "1.0.3"
     }
 
-    // توقيع debug حتى يتثبت الـ APK على الموبايل بدون keystore خاص
     signingConfigs {
         releaseDebug {
             storeFile file("${System.getProperty('user.home')}/.android/debug.keystore")
@@ -28,11 +27,9 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            // لو مفيش debug.keystore لسه، Gradle هيعمل واحد تلقائي في debug
             signingConfig signingConfigs.debug
         }
         debug {
-            // بدون suffix عشان نفس اسم الحزمة
             applicationIdSuffix ""
         }
     }
@@ -51,6 +48,6 @@ android {
 
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.7.0'
-    implementation 'com.google.android.material:material:1.12.0'
+    implementation 'google.android.material:material:1.12.0'
     implementation 'androidx.webkit:webkit:1.12.1'
 }
