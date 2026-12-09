@@ -177,12 +177,14 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private Uri savePngToGallery(byte[] bytes, String filename) throws Exception {
-        if (filename == null || filename.trim().isEmpty()) filename = "ashbal-certificate.png";
-        if (!filename.toLowerCase().endsWith(".png")) filename = filename + ".png";
+        final String name =
+                (filename == null || filename.trim().isEmpty())
+                        ? "ashbal-certificate.png"
+                        : (filename.toLowerCase().endsWith(".png") ? filename : filename + ".png");
 
         if (Build.VERSION.SDK_INT >= 29) {
             ContentValues values = new ContentValues();
-            values.put(MediaStore.Images.Media.DISPLAY_NAME, filename);
+            values.put(MediaStore.Images.Media.DISPLAY_NAME, name);
             values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
             values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Ashbal");
             values.put(MediaStore.Images.Media.IS_PENDING, 1);
@@ -205,7 +207,7 @@ public class MainActivity extends AppCompatActivity {
                         Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
                         "Ashbal");
         if (!dir.exists()) dir.mkdirs();
-        File file = new File(dir, filename);
+        File file = new File(dir, name);
         try (FileOutputStream out = new FileOutputStream(file)) {
             out.write(bytes);
         }
@@ -218,11 +220,13 @@ public class MainActivity extends AppCompatActivity {
     private class AshbalBridge {
         @JavascriptInterface
         public void saveBase64Image(String base64, String filename) {
+            final String safeName = filename;
+            final String data = base64;
             runOnUiThread(
                     () -> {
                         try {
-                            byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
-                            Uri uri = savePngToGallery(bytes, filename);
+                            byte[] bytes = Base64.decode(data, Base64.DEFAULT);
+                            savePngToGallery(bytes, safeName);
                             Toast.makeText(
                                             MainActivity.this,
                                             "تم حفظ الشهادة في المعرض",
@@ -240,15 +244,23 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void shareBase64Image(String base64, String filename, String text) {
+            final String data = base64;
+            final String rawName = filename;
+            final String shareText = text;
             runOnUiThread(
                     () -> {
                         try {
-                            byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                            byte[] bytes = Base64.decode(data, Base64.DEFAULT);
                             Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                             File cache = new File(getCacheDir(), "share");
                             if (!cache.exists()) cache.mkdirs();
-                            if (filename == null || filename.isEmpty()) filename = "certificate.png";
-                            File outFile = new File(cache, filename.endsWith(".png") ? filename : filename + ".png");
+                            final String name =
+                                    (rawName == null || rawName.isEmpty())
+                                            ? "certificate.png"
+                                            : (rawName.toLowerCase().endsWith(".png")
+                                                    ? rawName
+                                                    : rawName + ".png");
+                            File outFile = new File(cache, name);
                             try (FileOutputStream fos = new FileOutputStream(outFile)) {
                                 if (bmp != null) {
                                     bmp.compress(Bitmap.CompressFormat.PNG, 100, fos);
@@ -264,8 +276,8 @@ public class MainActivity extends AppCompatActivity {
                             Intent share = new Intent(Intent.ACTION_SEND);
                             share.setType("image/png");
                             share.putExtra(Intent.EXTRA_STREAM, contentUri);
-                            if (text != null && !text.isEmpty()) {
-                                share.putExtra(Intent.EXTRA_TEXT, text);
+                            if (shareText != null && !shareText.isEmpty()) {
+                                share.putExtra(Intent.EXTRA_TEXT, shareText);
                             }
                             share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                             startActivity(Intent.createChooser(share, "مشاركة الشهادة"));
