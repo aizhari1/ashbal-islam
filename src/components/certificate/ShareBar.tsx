@@ -4,9 +4,25 @@ import { useRef, useState } from 'react'
 import { toBlob, toPng } from 'html-to-image'
 import { CertificateCard, CERT_H, CERT_W } from './CertificateView'
 import type { CertificateData } from '@/lib/certificates'
-import { OFFICIAL_BG, SEAL_URL, fmtShortDate, whatsappMessage } from '@/lib/certificates'
+import {
+  OFFICIAL_BG,
+  OFFICIAL_BG_PROXY,
+  SEAL_URL,
+  SEAL_URL_PROXY,
+  fmtShortDate,
+  whatsappMessage,
+} from '@/lib/certificates'
 import { waLink } from '@/lib/whatsapp'
 import { markCertificateSent } from '@/app/actions/certificates'
+
+declare global {
+  interface Window {
+    AshbalNative?: {
+      saveBase64Image?: (base64: string, filename: string) => void
+      shareBase64Image?: (base64: string, filename: string, text: string) => void
+    }
+  }
+}
 
 function openExternal(href: string) {
   try {
@@ -27,14 +43,39 @@ function openExternal(href: string) {
   }
 }
 
-function loadImage(src: string): Promise<HTMLImageElement> {
+/** تحميل صورة كـ data URL — يمنع تلوّث الـ canvas في WebView */
+async function fetchDataURL(src: string): Promise<string> {
+  const urls = [src]
+  // لو المصدر بروكسي نسبي، جرّب المطلق
+  if (src.startsWith('/')) {
+    urls.unshift(`${window.location.origin}${src}`)
+  }
+  let lastErr: any
+  for (const u of urls) {
+    try {
+      const r = await fetch(u, { mode: 'cors', cache: 'no-store' })
+      if (!r.ok) throw new Error(String(r.status))
+      const blob = await r.blob()
+      if (!blob.type.startsWith('image/') && blob.size < 1000) throw new Error('not image')
+      return await new Promise<string>((resolve, reject) => {
+        const fr = new FileReader()
+        fr.onload = () => resolve(String(fr.result))
+        fr.onerror = () => reject(new Error('read'))
+        fr.readAsDataURL(blob)
+      })
+    } catch (e) {
+      lastErr = e
+    }
+  }
+  throw lastErr || new Error('fetch image failed')
+}
+
+function loadFromDataURL(dataUrl: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image()
-    img.crossOrigin = 'anonymous'
     img.onload = () => resolve(img)
-    img.onerror = () => reject(new Error('image'))
-    // cache bust داخل التطبيق
-    img.src = src + (src.includes('?') ? '&' : '?') + 't=' + Date.now()
+    img.onerror = () => reject(new Error('img'))
+    img.src = dataUrl
   })
 }
 
@@ -101,13 +142,30 @@ const LAYOUT: Record<
 }
 
 async function renderOfficialCanvas(data: CertificateData): Promise<Blob | null> {
-  const bgUrl = OFFICIAL_BG[data.template]
-  if (!bgUrl) return null
+  const direct = OFFICIAL_BG[data.template]
+  const proxy = OFFICIAL_BG_PROXY[data.template]
+  if (!direct) return null
   try {
-    const [bg, seal] = await Promise.all([
-      loadImage(bgUrl),
-      loadImage(SEAL_URL).catch(() => null as any),
-    ])
+    let bgData: string
+    try {
+      bgData = await fetchDataURL(direct)
+    } catch {
+      bgData = await fetchDataURL(proxy)
+    }
+    let sealData: string | null = null
+    try {
+      sealData = await fetchDataURL(SEAL_URL)
+    } catch {
+      try {
+        sealData = await fetchDataURL(SEAL_URL_PROXY)
+      } catch {
+        sealData = null
+      }
+    }
+
+    const bg = await loadFromDataURL(bgData)
+    const seal = sealData ? await loadFromDataURL(sealData).catch(() => null) : null
+
     const canvas = document.createElement('canvas')
     canvas.width = CERT_W
     canvas.height = CERT_H
@@ -143,8 +201,10 @@ async function renderOfficialCanvas(data: CertificateData): Promise<Blob | null>
       const sy = CERT_H * (1 - lay.sealBottom) - s
       ctx.drawImage(seal, sx, sy, s, s)
     }
+
     return await new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png', 0.95))
-  } catch {
+  } catch (e) {
+    console.error('renderOfficialCanvas', e)
     return null
   }
 }
@@ -159,7 +219,7 @@ async function waitImages(root: HTMLElement) {
           const done = () => resolve()
           img.addEventListener('load', done, { once: true })
           img.addEventListener('error', done, { once: true })
-          setTimeout(done, 5000)
+          setTimeout(done, 6000)
         })
     )
   )
@@ -168,7 +228,18 @@ async function waitImages(root: HTMLElement) {
   } catch {
     /* ignore */
   }
-  await new Promise((r) => setTimeout(r, 250))
+  await new Promise((r) => setTimeout(r, 300))
+}
+
+async function blobToBase64(blob: Blob): Promise<string> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const fr = new FileReader()
+    fr.onload = () => resolve(String(fr.result))
+    fr.onerror = () => reject(new Error('read'))
+    fr.readAsDataURL(blob)
+  })
+  const i = dataUrl.indexOf(',')
+  return i >= 0 ? dataUrl.slice(i + 1) : dataUrl
 }
 
 export default function ShareBar({
@@ -233,12 +304,22 @@ export default function ShareBar({
     setMsg('')
     try {
       const file = await makeFile()
-      if (!file) throw new Error('تعذر تجهيز الصورة')
+      if (!file) throw new Error('تعذر تجهيز الصورة — تأكد من الإنترنت')
       const text = whatsappMessage({
         studentName: data.studentName,
         gender: data.gender,
         url: url(),
       })
+
+      // 1) واجهة أندرويد الأصلية إن وُجدت
+      if (window.AshbalNative?.shareBase64Image) {
+        const b64 = await blobToBase64(file)
+        window.AshbalNative.shareBase64Image(b64, file.name, text)
+        sent()
+        setMsg('تم فتح المشاركة ✓')
+        return
+      }
+
       const nav: any = navigator
       if (nav.canShare && nav.canShare({ files: [file] })) {
         await nav.share({ files: [file], text, title: 'شهادة أشبال الإسلام' })
@@ -246,14 +327,12 @@ export default function ShareBar({
         setMsg('تم فتح المشاركة ✓')
         return
       }
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(file)
-      a.download = file.name
-      a.click()
-      URL.revokeObjectURL(a.href)
-      setTimeout(() => openExternal(waLink(phone || '', text)), 400)
+
+      // 3) تحميل ثم واتساب
+      await saveFile(file)
+      setTimeout(() => openExternal(waLink(phone || '', text)), 500)
       sent()
-      setMsg('تم تحميل الصورة — أرفقها من واتساب')
+      setMsg('تم حفظ الصورة — أرفقها من واتساب')
     } catch (e: any) {
       setMsg(e?.message || 'فشل الإرسال')
     } finally {
@@ -261,18 +340,27 @@ export default function ShareBar({
     }
   }
 
+  async function saveFile(file: File) {
+    if (window.AshbalNative?.saveBase64Image) {
+      const b64 = await blobToBase64(file)
+      window.AshbalNative.saveBase64Image(b64, file.name)
+      return
+    }
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(file)
+    a.download = file.name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+  }
+
   async function download() {
     setBusy(true)
     setMsg('')
     try {
       const file = await makeFile()
-      if (!file) throw new Error('تعذر تجهيز الصورة')
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(file)
-      a.download = file.name
-      a.click()
-      URL.revokeObjectURL(a.href)
-      setMsg('تم التحميل ✓')
+      if (!file) throw new Error('تعذر تجهيز الصورة — تأكد من الإنترنت')
+      await saveFile(file)
+      setMsg('تم حفظ الصورة ✓')
     } catch (e: any) {
       setMsg(e?.message || 'فشل التحميل')
     } finally {
@@ -339,7 +427,7 @@ export default function ShareBar({
           className={btn}
           style={{ background: '#e8f7f0', color: '#176b52' }}
         >
-          تحميل صورة
+          تحميل / حفظ الصورة
         </button>
         {showPrint && (
           <button

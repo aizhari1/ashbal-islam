@@ -29,6 +29,7 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/api/student-courses') ||
     pathname.startsWith('/api/course-subscribe') ||
     pathname.startsWith('/api/cron') ||
+    pathname.startsWith('/api/cert-asset') ||
     pathname.startsWith('/certificate/')
 
   if (
@@ -95,8 +96,7 @@ export async function updateSession(request: NextRequest) {
       let role = roleCookie
 
       const needsFreshRole =
-        !role ||
-        !['admin', 'teacher', 'supervisor', 'parent'].includes(role)
+        !role || !['admin', 'teacher', 'supervisor', 'parent'].includes(role)
 
       if (needsFreshRole) {
         try {

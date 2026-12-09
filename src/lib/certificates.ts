@@ -38,15 +38,25 @@ export const CATEGORIES: { key: CertCategory; name: string }[] = [
   { key: 'kids', name: 'أطفال' },
 ]
 
-/** نفس الدومين — مهم للتطبيق وhtml-to-image */
+/** روابط مباشرة من Supabase (CORS مفتوح) + بروكسي احتياطي */
+const SB = 'https://bmemllsjduxlqmwnpfya.supabase.co/storage/v1/object/public/certificates'
+
 export const OFFICIAL_BG: Record<string, string> = {
+  ashbal_green: `${SB}/templates/green.jpg?v=3`,
+  ashbal_blue: `${SB}/templates/blue.jpg?v=3`,
+  ashbal_burgundy: `${SB}/templates/burgundy.jpg?v=3`,
+  ashbal_turquoise: `${SB}/templates/turquoise.jpg?v=3`,
+}
+
+export const OFFICIAL_BG_PROXY: Record<string, string> = {
   ashbal_green: '/api/cert-asset?f=templates/green.jpg',
   ashbal_blue: '/api/cert-asset?f=templates/blue.jpg',
   ashbal_burgundy: '/api/cert-asset?f=templates/burgundy.jpg',
   ashbal_turquoise: '/api/cert-asset?f=templates/turquoise.jpg',
 }
 
-export const SEAL_URL = '/api/cert-asset?f=seal.png'
+export const SEAL_URL = `${SB}/seal.png?v=2`
+export const SEAL_URL_PROXY = '/api/cert-asset?f=seal.png'
 
 export const TEMPLATES: {
   key: TemplateKey
