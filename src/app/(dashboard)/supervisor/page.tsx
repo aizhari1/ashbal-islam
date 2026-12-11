@@ -22,16 +22,9 @@ export default async function SupervisorDashboard() {
     supabase.from('schedule_entries').select('*', { count: 'exact', head: true }),
   ])
 
-  const evalMenu = [
-    { href: '/admin/today', icon: 'today', title: 'مواعيد حلقات اليوم', desc: 'جدول اليوم + روابط التقييم' },
-    { href: '/admin/session-eval', icon: 'rate_review', title: 'تقييم حصة المعلم', desc: 'كاميرا · أداء · جودة' },
-    { href: '/admin/schedule', icon: 'fact_check', title: 'الحضور والتحضير', desc: 'أرشيف الحصص' },
-    { href: '/admin/teacher-absences', icon: 'event_busy', title: 'تسجيل غياب معلم', desc: 'غياب واستئذان' },
-    { href: '/admin/fixed-schedule', icon: 'calendar_month', title: 'المواعيد الثابتة', desc: 'تعديل جدول الأسبوع' },
-  ]
-
   const menu = [
-    { href: '/supervisor/student-hub', icon: 'manage_search', title: 'بحث طالب وإجراء', desc: 'بحث · حالة · نقل' },
+    { href: '/admin/today', icon: 'today', title: 'الحلقات والمواعيد', desc: 'اضغط على الموعد: تقييم · حضور · غياب' },
+    { href: '/supervisor/student-hub', icon: 'manage_search', title: 'بحث طالب وإجراء', desc: 'تقييم · حضور · نقل' },
     { href: '/supervisor/payment', icon: 'credit_card', title: 'تسجيل اشتراك', desc: 'إنستا · فودافون · بنكي' },
     { href: '/admin/students', icon: 'groups', title: 'إدارة شؤون الطلاب', desc: 'كل الطلاب · الحالة · التعديل' },
     { href: '/admin/students/new', icon: 'person_add', title: 'إضافة طالب', desc: 'جديد أو تجريبي' },
@@ -84,28 +77,6 @@ export default async function SupervisorDashboard() {
           ))}
         </div>
       </header>
-
-      <div className="px-4 mt-3">
-        <h3 className="text-[13px] font-bold mb-2.5 px-1" style={{ color: '#3f4944' }}>
-          التقييم والمواعيد
-        </h3>
-        <div className="grid grid-cols-2 gap-2.5">
-          {evalMenu.map((m) => (
-            <Link key={m.title} href={m.href} className="card p-3.5 flex flex-col gap-1.5 min-h-[96px]">
-              <span
-                className="w-9 h-9 rounded-xl flex items-center justify-center material-symbols-outlined text-[20px]"
-                style={{ background: '#fff4d6', color: '#755b1b' }}
-              >
-                {m.icon}
-              </span>
-              <span className="text-[13px] font-bold leading-snug">{m.title}</span>
-              <span className="text-[11px] leading-snug" style={{ color: '#6f7974' }}>
-                {m.desc}
-              </span>
-            </Link>
-          ))}
-        </div>
-      </div>
 
       <div className="px-4 mt-4">
         <h3 className="text-[13px] font-bold mb-2.5 px-1" style={{ color: '#3f4944' }}>

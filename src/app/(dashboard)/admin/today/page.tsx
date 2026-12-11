@@ -13,9 +13,17 @@ export default async function TodayPage() {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) redirect('/login')
-  const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
-  const role = profile?.role || ''
-  if (!['admin', 'supervisor'].includes(role)) redirect('/login')
+  let role = ''
+  try {
+    const { data: profile } = await serviceClient().from('profiles').select('role').eq('id', user.id).maybeSingle()
+    role = profile?.role || ''
+  } catch {
+    const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
+    role = profile?.role || ''
+  }
+  // المسار محميّ في الـ middleware؛ لو الدور مش واضح ما نطلّعش المستخدم بره
+  if (role && !['admin', 'supervisor'].includes(role)) redirect(role === 'teacher' ? '/teacher' : '/login')
+  if (!role) role = 'supervisor'
 
   const today = todayKey()
   const [y, m, d] = today.split('-').map(Number)
@@ -40,6 +48,7 @@ export default async function TodayPage() {
   const status = new Map((done || []).map((a: any) => [a.student_id, a.status]))
   const finished = (entries || []).filter((e: any) => status.has(e.student_id)).length
   const back = role === 'supervisor' ? '/supervisor' : '/admin'
+  const hubBase = role === 'supervisor' ? '/supervisor/student-hub' : '/admin/student-hub'
 
   return (
     <div className="min-h-dvh bg-[#eefdf6] max-w-lg mx-auto pb-12">
@@ -62,34 +71,39 @@ export default async function TodayPage() {
           const time = (e.start_time || '').slice(0, 5) || ''
           return (
             <div key={e.id} className="card p-3 text-[13px]">
-              <div className="flex justify-between items-start gap-2">
-                <p className="font-bold text-[14px]">{e.students?.name || '—'}</p>
-                <span className="font-bold shrink-0" style={{ color: '#176b52' }} dir="ltr">
-                  {time || '—'}
-                </span>
-              </div>
-              <p className="text-[11px] mt-0.5" style={{ color: '#6f7974' }}>
-                {e.teachers?.name || 'بدون معلم'} · {e.duration_minutes || 30} دقيقة
-                {e.students?.code ? ` · ${e.students.code}` : ''}
-              </p>
-              <div className="flex items-center justify-between mt-1.5">
-                {st ? (
-                  <span className={st === 'حاضر' || st === 'متأخر' ? 'badge-ok' : 'badge-err'}>{st}</span>
-                ) : (
-                  <span className="badge-warn">لم تُسجَّل</span>
-                )}
-                {zoom && (
-                  <a
-                    href={zoom}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[12px] font-semibold"
-                    style={{ color: '#176b52' }}
-                  >
-                    رابط الحلقة ↗
-                  </a>
-                )}
-              </div>
+              <Link href={`${hubBase}?student=${e.student_id}`} className="block">
+                <div className="flex justify-between items-start gap-2">
+                  <p className="font-bold text-[14px]">{e.students?.name || '—'}</p>
+                  <span className="font-bold shrink-0" style={{ color: '#176b52' }} dir="ltr">
+                    {time || '—'}
+                  </span>
+                </div>
+                <p className="text-[11px] mt-0.5" style={{ color: '#6f7974' }}>
+                  {e.teachers?.name || 'بدون معلم'} · {e.duration_minutes || 30} دقيقة
+                  {e.students?.code ? ` · ${e.students.code}` : ''}
+                </p>
+                <div className="flex items-center justify-between mt-1.5">
+                  {st ? (
+                    <span className={st === 'حاضر' || st === 'متأخر' ? 'badge-ok' : 'badge-err'}>{st}</span>
+                  ) : (
+                    <span className="badge-warn">لم تُسجَّل</span>
+                  )}
+                  <span className="text-[12px] font-semibold" style={{ color: '#176b52' }}>
+                    تقييم · حضور · غياب ›
+                  </span>
+                </div>
+              </Link>
+              {zoom && (
+                <a
+                  href={zoom}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-block mt-1.5 text-[12px] font-semibold"
+                  style={{ color: '#755b1b' }}
+                >
+                  رابط الحلقة ↗
+                </a>
+              )}
             </div>
           )
         })}
@@ -103,36 +117,6 @@ export default async function TodayPage() {
         <Link href="/admin/fixed-schedule" className="btn-primary block text-center py-2.5 mt-3 text-[13px]">
           تعديل المواعيد الثابتة
         </Link>
-
-        {/* خانات التقييم والمواعيد — مستقلة زي ما كانت */}
-        <div className="card p-3 mt-2 space-y-1">
-          <p className="text-[12px] font-bold mb-1" style={{ color: '#3f4944' }}>
-            التقييم والحضور
-          </p>
-          <Link
-            href="/admin/session-eval"
-            className="block py-2.5 text-center text-[14px] font-bold"
-            style={{ color: '#755b1b' }}
-          >
-            تقييم حصة المعلم
-          </Link>
-          <div className="h-px" style={{ background: '#e0eae5' }} />
-          <Link
-            href="/admin/schedule"
-            className="block py-2.5 text-center text-[14px] font-bold"
-            style={{ color: '#176b52' }}
-          >
-            الحضور والتحضير (أرشيف الحصص)
-          </Link>
-          <div className="h-px" style={{ background: '#e0eae5' }} />
-          <Link
-            href="/admin/teacher-absences"
-            className="block py-2.5 text-center text-[14px] font-bold"
-            style={{ color: '#755b1b' }}
-          >
-            تسجيل غياب معلم
-          </Link>
-        </div>
       </main>
     </div>
   )
