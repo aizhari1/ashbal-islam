@@ -1,1 +1,5 @@
-export { default } from '@/app/(dashboard)/admin/session-desk/page'
+import SessionDesk from '@/components/SessionDesk'
+
+export default function SupervisorSessionDeskPage() {
+  return <SessionDesk backHref="/admin/today" />
+}
