@@ -5,6 +5,7 @@ import { serviceClient } from '@/lib/supabase/service'
 import { todayKey } from '@/lib/dues'
 
 export const dynamic = 'force-dynamic'
+const roomOf = (id: string | number) => `ashbal-${String(id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 24)}`
 const zoomOf = (n: string | null) => (n ? (n.match(/ZOOM=(\S+)/) || [])[1] || null : null)
 
 export default async function TodayPage() {
@@ -21,7 +22,6 @@ export default async function TodayPage() {
     const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
     role = profile?.role || ''
   }
-  // المسار محميّ في الـ middleware؛ لو الدور مش واضح ما نطلّعش المستخدم بره
   if (role && !['admin', 'supervisor'].includes(role)) redirect(role === 'teacher' ? '/teacher' : '/login')
   if (!role) role = 'supervisor'
 
@@ -48,7 +48,6 @@ export default async function TodayPage() {
   const status = new Map((done || []).map((a: any) => [a.student_id, a.status]))
   const finished = (entries || []).filter((e: any) => status.has(e.student_id)).length
   const back = role === 'supervisor' ? '/supervisor' : '/admin'
-  const hubBase = role === 'supervisor' ? '/supervisor/student-hub' : '/admin/student-hub'
 
   return (
     <div className="min-h-dvh bg-[#eefdf6] max-w-lg mx-auto pb-12">
@@ -71,7 +70,10 @@ export default async function TodayPage() {
           const time = (e.start_time || '').slice(0, 5) || ''
           return (
             <div key={e.id} className="card p-3 text-[13px]">
-              <Link href={`${hubBase}?student=${e.student_id}`} className="block">
+              <Link
+                href={`/admin/session-desk?student=${e.student_id}${time ? `&time=${encodeURIComponent(time)}` : ''}`}
+                className="block"
+              >
                 <div className="flex justify-between items-start gap-2">
                   <p className="font-bold text-[14px]">{e.students?.name || '—'}</p>
                   <span className="font-bold shrink-0" style={{ color: '#176b52' }} dir="ltr">
@@ -89,21 +91,20 @@ export default async function TodayPage() {
                     <span className="badge-warn">لم تُسجَّل</span>
                   )}
                   <span className="text-[12px] font-semibold" style={{ color: '#176b52' }}>
-                    تقييم · حضور · غياب ›
+                    حضور المعلم والطالب · تقييم ›
                   </span>
                 </div>
               </Link>
-              {zoom && (
-                <a
-                  href={zoom}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-block mt-1.5 text-[12px] font-semibold"
-                  style={{ color: '#755b1b' }}
-                >
-                  رابط الحلقة ↗
-                </a>
-              )}
+              <div className="flex gap-4 mt-1.5">
+                <Link href={`/meeting/${roomOf(e.id)}`} className="text-[12px] font-semibold" style={{ color: '#176b52' }}>
+                  دخول الحلقة داخل التطبيق
+                </Link>
+                {zoom && (
+                  <a href={zoom} target="_blank" rel="noreferrer" className="text-[12px] font-semibold" style={{ color: '#755b1b' }}>
+                    رابط خارجي ↗
+                  </a>
+                )}
+              </div>
             </div>
           )
         })}
