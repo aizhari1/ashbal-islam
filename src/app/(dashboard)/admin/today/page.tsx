@@ -118,6 +118,31 @@ export default async function TodayPage() {
         <Link href="/admin/fixed-schedule" className="btn-primary block text-center py-2.5 mt-3 text-[13px]">
           تعديل المواعيد الثابتة
         </Link>
+
+        {/* خانة التقييم والحضور والغياب — موحّدة للإدارة والإشراف */}
+        <div className="mt-4 space-y-1 pt-2" style={{ borderTop: '1px solid #cde8dc' }}>
+          <Link
+            href="/admin/session-eval"
+            className="block text-center py-2.5 text-[14px] font-semibold"
+            style={{ color: '#755b1b' }}
+          >
+            تقييم حصة المعلم
+          </Link>
+          <Link
+            href="/admin/attended"
+            className="block text-center py-2.5 text-[14px] font-semibold"
+            style={{ color: '#176b52' }}
+          >
+            الحضور والتحضير (أرشيف الحصص)
+          </Link>
+          <Link
+            href="/admin/teacher-absences"
+            className="block text-center py-2.5 text-[14px] font-semibold"
+            style={{ color: '#755b1b' }}
+          >
+            تسجيل غياب معلم
+          </Link>
+        </div>
       </main>
     </div>
   )
