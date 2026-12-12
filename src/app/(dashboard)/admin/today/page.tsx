@@ -47,7 +47,10 @@ export default async function TodayPage() {
   ])
   const status = new Map((done || []).map((a: any) => [a.student_id, a.status]))
   const finished = (entries || []).filter((e: any) => status.has(e.student_id)).length
-  const back = role === 'supervisor' ? '/supervisor' : '/admin'
+  const isSupervisor = role === 'supervisor'
+  const back = isSupervisor ? '/supervisor' : '/admin'
+  // الإشراف → مسار تحت /supervisor عشان ما يتقطعش من middleware الإدارة
+  const hubBase = isSupervisor ? '/supervisor/student-hub' : '/admin/student-hub'
 
   return (
     <div className="min-h-dvh bg-[#eefdf6] max-w-lg mx-auto pb-12">
@@ -68,12 +71,10 @@ export default async function TodayPage() {
           const st = status.get(e.student_id) as string | undefined
           const zoom = zoomOf(e.notes)
           const time = (e.start_time || '').slice(0, 5) || ''
+          const studentId = e.student_id || ''
           return (
             <div key={e.id} className="card p-3 text-[13px]">
-              <Link
-                href={`/admin/session-desk?student=${e.student_id}${time ? `&time=${encodeURIComponent(time)}` : ''}`}
-                className="block"
-              >
+              <Link href={studentId ? `${hubBase}?student=${studentId}` : hubBase} className="block">
                 <div className="flex justify-between items-start gap-2">
                   <p className="font-bold text-[14px]">{e.students?.name || '—'}</p>
                   <span className="font-bold shrink-0" style={{ color: '#176b52' }} dir="ltr">
@@ -91,7 +92,7 @@ export default async function TodayPage() {
                     <span className="badge-warn">لم تُسجَّل</span>
                   )}
                   <span className="text-[12px] font-semibold" style={{ color: '#176b52' }}>
-                    حضور المعلم والطالب · تقييم ›
+                    تقييم · حضور · غياب ›
                   </span>
                 </div>
               </Link>
