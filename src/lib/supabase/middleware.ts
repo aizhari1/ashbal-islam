@@ -11,6 +11,38 @@ function homeForRole(r: string) {
   return '/admin'
 }
 
+/** مسارات الإدارة المسموحة للمشرف — تقييم · حضور · غياب · طلاب */
+function supervisorCanAccess(pathname: string): boolean {
+  const allowed = [
+    '/admin/notes',
+    '/admin/students',
+    '/admin/finance',
+    '/admin/fixed-schedule',
+    '/admin/schedule',
+    '/admin/subscriptions-log',
+    '/admin/transfer',
+    '/admin/supervisor-eval',
+    '/admin/evaluations',
+    '/admin/reports',
+    '/admin/families',
+    '/admin/chat',
+    '/admin/edit-session',
+    '/admin/trials',
+    '/admin/teacher-absences',
+    '/admin/teacher-eval',
+    '/admin/today',
+    '/admin/session-eval',
+    '/admin/session-desk',
+    '/admin/session-settle',
+    '/admin/sessions-detail',
+    '/admin/attended',
+    '/admin/certificates',
+    '/admin/bulk-fees',
+    '/admin/student-hub',
+  ]
+  return allowed.some((p) => pathname === p || pathname.startsWith(p + '/'))
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
 
@@ -25,6 +57,7 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/evaluate') ||
     pathname.startsWith('/student') ||
     pathname.startsWith('/app') ||
+    pathname.startsWith('/meeting') ||
     pathname.startsWith('/api/student-portal') ||
     pathname.startsWith('/api/student-courses') ||
     pathname.startsWith('/api/course-subscribe') ||
@@ -135,32 +168,7 @@ export async function updateSession(request: NextRequest) {
         if (role === 'admin') {
           // ok
         } else if (role === 'supervisor') {
-          const supervisorAllowed =
-            pathname.startsWith('/admin/notes') ||
-            pathname.startsWith('/admin/students') ||
-            pathname.startsWith('/admin/finance') ||
-            pathname.startsWith('/admin/fixed-schedule') ||
-            pathname.startsWith('/admin/schedule') ||
-            pathname.startsWith('/admin/subscriptions-log') ||
-            pathname.startsWith('/admin/transfer') ||
-            pathname.startsWith('/admin/supervisor-eval') ||
-            pathname.startsWith('/admin/evaluations') ||
-            pathname.startsWith('/admin/reports') ||
-            pathname.startsWith('/admin/families') ||
-            pathname.startsWith('/admin/chat') ||
-            pathname.startsWith('/admin/edit-session') ||
-            pathname.startsWith('/admin/trials') ||
-            pathname.startsWith('/admin/teacher-absences') ||
-            pathname.startsWith('/admin/today') ||
-            pathname.startsWith('/admin/session-eval') ||
-            pathname.startsWith('/admin/session-desk') ||
-            pathname.startsWith('/admin/session-settle') ||
-            pathname.startsWith('/admin/sessions-detail') ||
-            pathname.startsWith('/admin/attended') ||
-            pathname.startsWith('/admin/certificates') ||
-            pathname.startsWith('/admin/bulk-fees')
-
-          if (!supervisorAllowed) return deny()
+          if (!supervisorCanAccess(pathname)) return deny()
         } else {
           return deny()
         }
