@@ -17,10 +17,10 @@ export default async function TodayPage() {
   let role = ''
   try {
     const { data: profile } = await serviceClient().from('profiles').select('role').eq('id', user.id).maybeSingle()
-    role = String(profile?.role || '').trim().toLowerCase()
+    role = profile?.role || ''
   } catch {
     const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
-    role = String(profile?.role || '').trim().toLowerCase()
+    role = profile?.role || ''
   }
   if (role && !['admin', 'supervisor'].includes(role)) redirect(role === 'teacher' ? '/teacher' : '/login')
   if (!role) role = 'supervisor'
@@ -47,10 +47,7 @@ export default async function TodayPage() {
   ])
   const status = new Map((done || []).map((a: any) => [a.student_id, a.status]))
   const finished = (entries || []).filter((e: any) => status.has(e.student_id)).length
-  const isSupervisor = role !== 'admin'
-  const back = isSupervisor ? '/supervisor' : '/admin'
-  // الإشراف دايمًا على مسار /supervisor عشان ما يتقطعش
-  const deskBase = isSupervisor ? '/supervisor/session-desk' : '/admin/session-desk'
+  const back = role === 'supervisor' ? '/supervisor' : '/admin'
 
   return (
     <div className="min-h-dvh bg-[#eefdf6] max-w-lg mx-auto pb-12">
@@ -71,13 +68,12 @@ export default async function TodayPage() {
           const st = status.get(e.student_id) as string | undefined
           const zoom = zoomOf(e.notes)
           const time = (e.start_time || '').slice(0, 5) || ''
-          const sid = e.student_id || ''
-          const deskHref = sid
-            ? `${deskBase}?student=${encodeURIComponent(sid)}${time ? `&time=${encodeURIComponent(time)}` : ''}`
-            : deskBase
           return (
             <div key={e.id} className="card p-3 text-[13px]">
-              <Link href={deskHref} className="block">
+              <Link
+                href={`/admin/session-desk?student=${e.student_id}${time ? `&time=${encodeURIComponent(time)}` : ''}`}
+                className="block"
+              >
                 <div className="flex justify-between items-start gap-2">
                   <p className="font-bold text-[14px]">{e.students?.name || '—'}</p>
                   <span className="font-bold shrink-0" style={{ color: '#176b52' }} dir="ltr">
