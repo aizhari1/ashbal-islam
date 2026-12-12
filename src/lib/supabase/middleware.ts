@@ -11,38 +11,55 @@ function homeForRole(r: string) {
   return '/admin'
 }
 
-/** مسارات الإدارة المسموحة للمشرف */
-function supervisorCanAccess(pathname: string): boolean {
-  // تقييم الحلقة والمواعيد — مفتوح دايمًا
+/** أي مسار شغل يومي للإشراف — يعدي لو فيه جلسة */
+function isStaffWorkPath(pathname: string): boolean {
+  if (pathname.startsWith('/supervisor')) return true
   if (pathname.includes('session-desk')) return true
   if (pathname.includes('session-eval')) return true
+  if (pathname.includes('session-settle')) return true
   if (pathname.includes('teacher-absences')) return true
+  if (pathname.includes('teacher-eval')) return true
   if (pathname.includes('/admin/today')) return true
   if (pathname.includes('/admin/attended')) return true
+  if (pathname.includes('/admin/students')) return true
+  if (pathname.includes('/admin/student-hub')) return true
+  if (pathname.includes('/admin/fixed-schedule')) return true
+  if (pathname.includes('/admin/schedule')) return true
+  if (pathname.includes('/admin/transfer')) return true
+  if (pathname.includes('/admin/certificates')) return true
+  if (pathname.includes('/admin/finance')) return true
+  if (pathname.includes('/admin/notes')) return true
+  if (pathname.includes('/admin/chat')) return true
+  if (pathname.includes('/admin/evaluations')) return true
+  if (pathname.includes('/admin/subscriptions-log')) return true
+  if (pathname.includes('/admin/edit-session')) return true
+  if (pathname.includes('/admin/sessions-detail')) return true
+  if (pathname.includes('/admin/families')) return true
+  if (pathname.includes('/admin/reports')) return true
+  if (pathname.includes('/admin/trials')) return true
+  if (pathname.includes('/admin/bulk-fees')) return true
+  return false
+}
 
-  const allowed = [
-    '/admin/notes',
-    '/admin/students',
-    '/admin/finance',
-    '/admin/fixed-schedule',
-    '/admin/schedule',
-    '/admin/subscriptions-log',
-    '/admin/transfer',
-    '/admin/supervisor-eval',
-    '/admin/evaluations',
-    '/admin/reports',
-    '/admin/families',
-    '/admin/chat',
-    '/admin/edit-session',
-    '/admin/trials',
-    '/admin/teacher-eval',
-    '/admin/session-settle',
-    '/admin/sessions-detail',
-    '/admin/certificates',
-    '/admin/bulk-fees',
-    '/admin/student-hub',
+function isAdminOnly(pathname: string): boolean {
+  if (pathname === '/admin' || pathname === '/admin/') return true
+  const blocked = [
+    '/admin/users',
+    '/admin/payroll',
+    '/admin/cashbox',
+    '/admin/income',
+    '/admin/permissions',
+    '/admin/landing',
+    '/admin/features',
+    '/admin/packages',
+    '/admin/activity',
+    '/admin/analytics',
+    '/admin/monthly',
+    '/admin/more',
+    '/admin/settings',
+    '/admin/courses',
   ]
-  return allowed.some((p) => pathname === p || pathname.startsWith(p + '/'))
+  return blocked.some((p) => pathname === p || pathname.startsWith(p + '/'))
 }
 
 export async function updateSession(request: NextRequest) {
@@ -117,8 +134,8 @@ export async function updateSession(request: NextRequest) {
       .some((c) => c.name.includes('auth-token') || c.name.startsWith('sb-'))
     const roleCookie = request.cookies.get(ROLE_COOKIE)?.value || ''
 
-    // session-desk: أي مستخدم مسجّل يدخل — بدون فحص دور
-    if (pathname.includes('session-desk') && (user || hasAuthCookie)) {
+    // مسارات شغل الإشراف: لو فيه جلسة → عدّي مباشرة (ما ترجعش الرئيسية)
+    if (isStaffWorkPath(pathname) && (user || hasAuthCookie)) {
       return supabaseResponse
     }
 
@@ -175,7 +192,7 @@ export async function updateSession(request: NextRequest) {
         if (role === 'admin') {
           // ok
         } else if (role === 'supervisor') {
-          if (!supervisorCanAccess(pathname)) return deny()
+          if (isAdminOnly(pathname)) return deny()
         } else {
           return deny()
         }
@@ -187,12 +204,6 @@ export async function updateSession(request: NextRequest) {
 
       if (pathname.startsWith('/supervisor') && role !== 'supervisor' && role !== 'admin') {
         return deny()
-      }
-    }
-
-    if (!user && isPublic && request.cookies.get(ROLE_COOKIE)) {
-      if (!hasAuthCookie) {
-        supabaseResponse.cookies.set(ROLE_COOKIE, '', { maxAge: 0, path: '/' })
       }
     }
   } catch {
