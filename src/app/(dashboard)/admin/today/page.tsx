@@ -17,10 +17,10 @@ export default async function TodayPage() {
   let role = ''
   try {
     const { data: profile } = await serviceClient().from('profiles').select('role').eq('id', user.id).maybeSingle()
-    role = profile?.role || ''
+    role = String(profile?.role || '').trim().toLowerCase()
   } catch {
     const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
-    role = profile?.role || ''
+    role = String(profile?.role || '').trim().toLowerCase()
   }
   if (role && !['admin', 'supervisor'].includes(role)) redirect(role === 'teacher' ? '/teacher' : '/login')
   if (!role) role = 'supervisor'
@@ -47,14 +47,10 @@ export default async function TodayPage() {
   ])
   const status = new Map((done || []).map((a: any) => [a.student_id, a.status]))
   const finished = (entries || []).filter((e: any) => status.has(e.student_id)).length
-  const isSupervisor = role === 'supervisor'
+  const isSupervisor = role !== 'admin'
   const back = isSupervisor ? '/supervisor' : '/admin'
-  // مسار الإشراف منفصل عشان الـ middleware ما يرجعش للرئيسية
+  // الإشراف دايمًا على مسار /supervisor عشان ما يتقطعش
   const deskBase = isSupervisor ? '/supervisor/session-desk' : '/admin/session-desk'
-  const evalHref = isSupervisor ? '/admin/session-eval' : '/admin/session-eval'
-  const attendedHref = '/admin/attended'
-  const absenceHref = '/admin/teacher-absences'
-  const fixedHref = '/admin/fixed-schedule'
 
   return (
     <div className="min-h-dvh bg-[#eefdf6] max-w-lg mx-auto pb-12">
@@ -75,7 +71,10 @@ export default async function TodayPage() {
           const st = status.get(e.student_id) as string | undefined
           const zoom = zoomOf(e.notes)
           const time = (e.start_time || '').slice(0, 5) || ''
-          const deskHref = `${deskBase}?student=${e.student_id}${time ? `&time=${encodeURIComponent(time)}` : ''}`
+          const sid = e.student_id || ''
+          const deskHref = sid
+            ? `${deskBase}?student=${encodeURIComponent(sid)}${time ? `&time=${encodeURIComponent(time)}` : ''}`
+            : deskBase
           return (
             <div key={e.id} className="card p-3 text-[13px]">
               <Link href={deskHref} className="block">
@@ -120,18 +119,18 @@ export default async function TodayPage() {
           </p>
         )}
 
-        <Link href={fixedHref} className="btn-primary block text-center py-2.5 mt-3 text-[13px]">
+        <Link href="/admin/fixed-schedule" className="btn-primary block text-center py-2.5 mt-3 text-[13px]">
           تعديل المواعيد الثابتة
         </Link>
 
         <div className="mt-4 space-y-1 pt-2" style={{ borderTop: '1px solid #cde8dc' }}>
-          <Link href={evalHref} className="block text-center py-2.5 text-[14px] font-semibold" style={{ color: '#755b1b' }}>
+          <Link href="/admin/session-eval" className="block text-center py-2.5 text-[14px] font-semibold" style={{ color: '#755b1b' }}>
             تقييم حصة المعلم
           </Link>
-          <Link href={attendedHref} className="block text-center py-2.5 text-[14px] font-semibold" style={{ color: '#176b52' }}>
+          <Link href="/admin/attended" className="block text-center py-2.5 text-[14px] font-semibold" style={{ color: '#176b52' }}>
             الحضور والتحضير (أرشيف الحصص)
           </Link>
-          <Link href={absenceHref} className="block text-center py-2.5 text-[14px] font-semibold" style={{ color: '#755b1b' }}>
+          <Link href="/admin/teacher-absences" className="block text-center py-2.5 text-[14px] font-semibold" style={{ color: '#755b1b' }}>
             تسجيل غياب معلم
           </Link>
         </div>
