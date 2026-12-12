@@ -11,36 +11,26 @@ function homeForRole(r: string) {
   return '/admin'
 }
 
-/** مسارات الإدارة المسموحة للمشرف — تقييم · حضور · غياب · طلاب */
-function supervisorCanAccess(pathname: string): boolean {
-  const allowed = [
-    '/admin/notes',
-    '/admin/students',
-    '/admin/finance',
-    '/admin/fixed-schedule',
-    '/admin/schedule',
-    '/admin/subscriptions-log',
-    '/admin/transfer',
-    '/admin/supervisor-eval',
-    '/admin/evaluations',
-    '/admin/reports',
-    '/admin/families',
-    '/admin/chat',
-    '/admin/edit-session',
-    '/admin/trials',
-    '/admin/teacher-absences',
-    '/admin/teacher-eval',
-    '/admin/today',
-    '/admin/session-eval',
-    '/admin/session-desk',
-    '/admin/session-settle',
-    '/admin/sessions-detail',
-    '/admin/attended',
-    '/admin/certificates',
-    '/admin/bulk-fees',
-    '/admin/student-hub',
+/** مسارات إدارة حساسة — للمدير فقط. باقي /admin مفتوح للإشراف */
+function supervisorBlocked(pathname: string): boolean {
+  if (pathname === '/admin' || pathname === '/admin/') return true
+  const blocked = [
+    '/admin/users',
+    '/admin/payroll',
+    '/admin/cashbox',
+    '/admin/income',
+    '/admin/permissions',
+    '/admin/landing',
+    '/admin/features',
+    '/admin/packages',
+    '/admin/activity',
+    '/admin/analytics',
+    '/admin/monthly',
+    '/admin/more',
+    '/admin/settings',
+    '/admin/courses',
   ]
-  return allowed.some((p) => pathname === p || pathname.startsWith(p + '/'))
+  return blocked.some((p) => pathname === p || pathname.startsWith(p + '/'))
 }
 
 export async function updateSession(request: NextRequest) {
@@ -168,7 +158,7 @@ export async function updateSession(request: NextRequest) {
         if (role === 'admin') {
           // ok
         } else if (role === 'supervisor') {
-          if (!supervisorCanAccess(pathname)) return deny()
+          if (supervisorBlocked(pathname)) return deny()
         } else {
           return deny()
         }
