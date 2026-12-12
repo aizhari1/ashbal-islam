@@ -161,13 +161,13 @@ jobs:
         run: |
           mkdir -p dist
           APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
-          cp "$APK" dist/ashbal-islam-v1.0.8.apk
+          cp "$APK" dist/ashbal-islam-v1.0.9.apk
           ls -la dist/
-          unzip -l dist/ashbal-islam-v1.0.8.apk | grep -E 'ic_launcher|AndroidManifest' | head -20
+          unzip -l dist/ashbal-islam-v1.0.9.apk | grep -E 'ic_launcher|AndroidManifest' | head -20
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ashbal-islam-apk
-          path: dist/ashbal-islam-v1.0.8.apk
+          path: dist/ashbal-islam-v1.0.9.apk
           if-no-files-found: error
