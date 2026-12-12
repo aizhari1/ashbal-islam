@@ -7,6 +7,7 @@ import Link from 'next/link'
 export const dynamic = 'force-dynamic'
 
 const DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
+const roomOf = (id: string | number) => `ashbal-${String(id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 24)}`
 const zoomOf = (n: string | null) => (n ? (n.match(/ZOOM=(\S+)/) || [])[1] || null : null)
 const plain = (n: string | null) => (n ? n.replace(/\s*\|?\s*ZOOM=\S+/, '').trim() : '')
 
@@ -103,16 +104,19 @@ export default async function TeacherSchedulePage() {
             </p>
           )}
         </div>
+        <Link href={`/meeting/${roomOf(e.id)}`} className="text-[12px] font-bold block mt-2" style={{ color: '#176b52' }}>
+          دخول الحلقة داخل التطبيق
+        </Link>
         {zoom && (
           <a
             href={zoom}
             target="_blank"
             rel="noreferrer"
-            className="text-[12px] font-bold block mt-2"
+            className="text-[12px] font-bold block mt-1"
             style={{ color: '#176b52' }}
             dir="ltr"
           >
-            رابط الحلقة ↗
+            رابط خارجي ↗
           </a>
         )}
       </div>
