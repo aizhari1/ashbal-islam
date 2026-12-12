@@ -11,8 +11,45 @@ function homeForRole(r: string) {
   return '/admin'
 }
 
-/** مسارات إدارة حساسة — للمدير فقط. باقي /admin مفتوح للإشراف */
-function supervisorBlocked(pathname: string): boolean {
+function normRole(r: string) {
+  return String(r || '')
+    .trim()
+    .toLowerCase()
+}
+
+/** مسارات الإشراف اليومية — ممنوع منعها أبدًا */
+function isSupervisorWorkPath(pathname: string): boolean {
+  const open = [
+    '/admin/today',
+    '/admin/session-desk',
+    '/admin/session-eval',
+    '/admin/session-settle',
+    '/admin/attended',
+    '/admin/teacher-absences',
+    '/admin/teacher-eval',
+    '/admin/fixed-schedule',
+    '/admin/schedule',
+    '/admin/students',
+    '/admin/student-hub',
+    '/admin/certificates',
+    '/admin/finance',
+    '/admin/notes',
+    '/admin/chat',
+    '/admin/evaluations',
+    '/admin/subscriptions-log',
+    '/admin/edit-session',
+    '/admin/sessions-detail',
+    '/admin/bulk-fees',
+    '/admin/families',
+    '/admin/reports',
+    '/admin/trials',
+    '/supervisor',
+  ]
+  return open.some((p) => pathname === p || pathname.startsWith(p + '/'))
+}
+
+/** مسارات حساسة — للمدير فقط */
+function isAdminOnly(pathname: string): boolean {
   if (pathname === '/admin' || pathname === '/admin/') return true
   const blocked = [
     '/admin/users',
@@ -103,7 +140,7 @@ export async function updateSession(request: NextRequest) {
     const hasAuthCookie = request.cookies
       .getAll()
       .some((c) => c.name.includes('auth-token') || c.name.startsWith('sb-'))
-    const roleCookie = request.cookies.get(ROLE_COOKIE)?.value || ''
+    const roleCookie = normRole(request.cookies.get(ROLE_COOKIE)?.value || '')
 
     if (!user && !isPublic) {
       if (hasAuthCookie || ['teacher', 'admin', 'supervisor', 'parent'].includes(roleCookie)) {
@@ -118,8 +155,7 @@ export async function updateSession(request: NextRequest) {
     if (user && !isPublic) {
       let role = roleCookie
 
-      const needsFreshRole =
-        !role || !['admin', 'teacher', 'supervisor', 'parent'].includes(role)
+      const needsFreshRole = !['admin', 'teacher', 'supervisor', 'parent'].includes(role)
 
       if (needsFreshRole) {
         try {
@@ -128,7 +164,7 @@ export async function updateSession(request: NextRequest) {
             .select('role')
             .eq('id', user.id)
             .maybeSingle()
-          if (profile?.role) role = String(profile.role)
+          if (profile?.role) role = normRole(String(profile.role))
           else if (!role) role = 'admin'
         } catch {
           if (!role) role = 'admin'
@@ -154,11 +190,20 @@ export async function updateSession(request: NextRequest) {
         return res
       }
 
+      // مسارات عمل الإشراف — لا تُمنع أبدًا
+      if (isSupervisorWorkPath(pathname)) {
+        if (role === 'admin' || role === 'supervisor') {
+          return supabaseResponse
+        }
+        // معلم/غيره يحاول يدخل → الرئيسية بتاعته
+        return deny()
+      }
+
       if (pathname.startsWith('/admin')) {
         if (role === 'admin') {
           // ok
         } else if (role === 'supervisor') {
-          if (supervisorBlocked(pathname)) return deny()
+          if (isAdminOnly(pathname)) return deny()
         } else {
           return deny()
         }
@@ -170,12 +215,6 @@ export async function updateSession(request: NextRequest) {
 
       if (pathname.startsWith('/supervisor') && role !== 'supervisor' && role !== 'admin') {
         return deny()
-      }
-    }
-
-    if (!user && isPublic && request.cookies.get(ROLE_COOKIE)) {
-      if (!hasAuthCookie) {
-        supabaseResponse.cookies.set(ROLE_COOKIE, '', { maxAge: 0, path: '/' })
       }
     }
   } catch {
