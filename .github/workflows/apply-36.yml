@@ -1,0 +1,94 @@
+name: Apply remaining 36
+on:
+  workflow_dispatch:
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch files
+        run: |
+          python3 <<'PY'
+          from pathlib import Path
+
+          # UsersClient
+          p = Path('src/app/(dashboard)/admin/users/UsersClient.tsx')
+          uc = p.read_text()
+          if 'AccountDeleteButton' not in uc:
+            uc = uc.replace(
+              "import { useRouter } from 'next/navigation'",
+              "import { useRouter } from 'next/navigation'\nimport AccountDeleteButton from './AccountDeleteButton'",
+            )
+            needle = "                  تفعيل الحساب\n                </button>\n              )}\n            </div>\n          </div>\n        ))}\n      </div>\n    </main>"
+            insert = "                  تفعيل الحساب\n                </button>\n              )}\n              {p.role !== 'teacher' && (\n                <AccountDeleteButton id={p.id} name={p.full_name || ''} />\n              )}\n            </div>\n          </div>\n        ))}\n      </div>\n    </main>"
+            if needle not in uc:
+              raise SystemExit('UsersClient needle missing')
+            p.write_text(uc.replace(needle, insert))
+            print('UsersClient patched')
+          else:
+            print('UsersClient already')
+
+          # teacher schedule
+          p = Path('src/app/(dashboard)/teacher/schedule/page.tsx')
+          ts = p.read_text()
+          if 'roomOf' not in ts:
+            ts = ts.replace(
+              "const DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']\nconst zoomOf",
+              "const DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']\nconst roomOf = (id: string | number) => `ashbal-${String(id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 24)}`\nconst zoomOf",
+            )
+            old = "            رابط الحلقة ↗"
+            new = "            رابط خارجي ↗"
+            if old not in ts:
+              raise SystemExit('teacher label missing')
+            ts = ts.replace(old, new, 1)
+            marker = "        {zoom && ("
+            meet = "        <Link href={`/meeting/${roomOf(e.id)}`} className=\"text-[12px] font-bold block mt-2\" style={{ color: '#176b52' }}>\n          دخول الحلقة داخل التطبيق\n        </Link>\n        {zoom && ("
+            if marker not in ts:
+              raise SystemExit('teacher zoom marker missing')
+            ts = ts.replace(marker, meet, 1)
+            p.write_text(ts)
+            print('teacher patched')
+          else:
+            print('teacher already')
+
+          # MainActivity
+          p = Path('android/app/src/main/java/com/ashbal/islam/MainActivity.java')
+          m = p.read_text()
+          if 'jit.si' not in m:
+            m = m.replace(
+              '|| host.contains("google.com")\n                    || host.contains("jsdelivr.net")',
+              '|| host.contains("google.com")\n                    || host.contains("jit.si")\n                    || host.contains("8x8.vc")\n                    || host.contains("jsdelivr.net")',
+            )
+          if 'requestMediaPermissions' not in m:
+            m = m.replace(
+              'requestNotificationPermission();\n    }',
+              'requestNotificationPermission();\n        requestMediaPermissions();\n    }',
+            )
+            method = """    private void requestMediaPermissions() {
+        java.util.List<String> need = new java.util.ArrayList<>();
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            need.add(Manifest.permission.CAMERA);
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            need.add(Manifest.permission.RECORD_AUDIO);
+        }
+        if (!need.isEmpty()) {
+            ActivityCompat.requestPermissions(this, need.toArray(new String[0]), 1002);
+        }
+    }
+
+    private void requestNotificationPermission() {"""
+            m = m.replace('    private void requestNotificationPermission() {', method)
+          p.write_text(m)
+          print('MainActivity patched')
+          PY
+      - name: Commit and push
+        run: |
+          git config user.name "ashbal-bot"
+          git config user.email "121381075+aizhari1@users.noreply.github.com"
+          git add -A
+          git status
+          git commit -m "feat: wire delete button, teacher meeting link, camera/mic" || echo "no changes"
+          git push
