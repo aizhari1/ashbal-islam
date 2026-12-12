@@ -11,63 +11,38 @@ function homeForRole(r: string) {
   return '/admin'
 }
 
-function normRole(r: string) {
-  return String(r || '')
-    .trim()
-    .toLowerCase()
-}
-
-/** مسارات عمل يومية — الإشراف والإدارة يدخلوها بدون أي منع */
-function isOpenStaffPath(pathname: string): boolean {
+/** مسارات الإدارة المسموحة للمشرف */
+function supervisorCanAccess(pathname: string): boolean {
+  // تقييم الحلقة والمواعيد — مفتوح دايمًا
   if (pathname.includes('session-desk')) return true
   if (pathname.includes('session-eval')) return true
   if (pathname.includes('teacher-absences')) return true
   if (pathname.includes('/admin/today')) return true
   if (pathname.includes('/admin/attended')) return true
-  if (pathname.startsWith('/supervisor')) return true
-  if (pathname.startsWith('/meeting')) return true
-  const open = [
+
+  const allowed = [
+    '/admin/notes',
+    '/admin/students',
+    '/admin/finance',
     '/admin/fixed-schedule',
     '/admin/schedule',
-    '/admin/students',
-    '/admin/student-hub',
-    '/admin/certificates',
-    '/admin/finance',
-    '/admin/notes',
-    '/admin/chat',
-    '/admin/evaluations',
     '/admin/subscriptions-log',
-    '/admin/edit-session',
-    '/admin/sessions-detail',
-    '/admin/session-settle',
-    '/admin/teacher-eval',
-    '/admin/bulk-fees',
-    '/admin/families',
+    '/admin/transfer',
+    '/admin/supervisor-eval',
+    '/admin/evaluations',
     '/admin/reports',
+    '/admin/families',
+    '/admin/chat',
+    '/admin/edit-session',
     '/admin/trials',
+    '/admin/teacher-eval',
+    '/admin/session-settle',
+    '/admin/sessions-detail',
+    '/admin/certificates',
+    '/admin/bulk-fees',
+    '/admin/student-hub',
   ]
-  return open.some((p) => pathname === p || pathname.startsWith(p + '/'))
-}
-
-function isAdminOnly(pathname: string): boolean {
-  if (pathname === '/admin' || pathname === '/admin/') return true
-  const blocked = [
-    '/admin/users',
-    '/admin/payroll',
-    '/admin/cashbox',
-    '/admin/income',
-    '/admin/permissions',
-    '/admin/landing',
-    '/admin/features',
-    '/admin/packages',
-    '/admin/activity',
-    '/admin/analytics',
-    '/admin/monthly',
-    '/admin/more',
-    '/admin/settings',
-    '/admin/courses',
-  ]
-  return blocked.some((p) => pathname === p || pathname.startsWith(p + '/'))
+  return allowed.some((p) => pathname === p || pathname.startsWith(p + '/'))
 }
 
 export async function updateSession(request: NextRequest) {
@@ -140,43 +115,12 @@ export async function updateSession(request: NextRequest) {
     const hasAuthCookie = request.cookies
       .getAll()
       .some((c) => c.name.includes('auth-token') || c.name.startsWith('sb-'))
+    const roleCookie = request.cookies.get(ROLE_COOKIE)?.value || ''
 
-    // مسارات مفتوحة للموظفين: لو فيه جلسة/كوكيز → سيّب يعدي (ما ترجعش الرئيسية)
-    if (isOpenStaffPath(pathname)) {
-      if (user || hasAuthCookie) {
-        // حدّث كوكي الدور من البروفايل لو أمكن
-        if (user) {
-          try {
-            const { data: profile } = await supabase
-              .from('profiles')
-              .select('role')
-              .eq('id', user.id)
-              .maybeSingle()
-            const r = normRole(profile?.role || '')
-            if (r) {
-              supabaseResponse.cookies.set(ROLE_COOKIE, r, {
-                maxAge: ROLE_MAX_AGE,
-                sameSite: 'lax',
-                path: '/',
-                httpOnly: false,
-              })
-            }
-          } catch {
-            /* ignore */
-          }
-        }
-        return supabaseResponse
-      }
-      // مفيش جلسة → لوجن
-      if (!isPublic) {
-        const redirectUrl = request.nextUrl.clone()
-        redirectUrl.pathname = '/login'
-        redirectUrl.search = ''
-        return NextResponse.redirect(redirectUrl)
-      }
+    // session-desk: أي مستخدم مسجّل يدخل — بدون فحص دور
+    if (pathname.includes('session-desk') && (user || hasAuthCookie)) {
+      return supabaseResponse
     }
-
-    const roleCookie = normRole(request.cookies.get(ROLE_COOKIE)?.value || '')
 
     if (!user && !isPublic) {
       if (hasAuthCookie || ['teacher', 'admin', 'supervisor', 'parent'].includes(roleCookie)) {
@@ -191,25 +135,28 @@ export async function updateSession(request: NextRequest) {
     if (user && !isPublic) {
       let role = roleCookie
 
-      // دائمًا نحدّث الدور من البروفايل (ما نعتمدش على كوكي قديم غلط)
-      try {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', user.id)
-          .maybeSingle()
-        if (profile?.role) role = normRole(String(profile.role))
-        else if (!role) role = 'admin'
-      } catch {
-        if (!role) role = 'admin'
-      }
+      const needsFreshRole =
+        !role || !['admin', 'teacher', 'supervisor', 'parent'].includes(role)
 
-      supabaseResponse.cookies.set(ROLE_COOKIE, role, {
-        maxAge: ROLE_MAX_AGE,
-        sameSite: 'lax',
-        path: '/',
-        httpOnly: false,
-      })
+      if (needsFreshRole) {
+        try {
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', user.id)
+            .maybeSingle()
+          if (profile?.role) role = String(profile.role)
+          else if (!role) role = 'admin'
+        } catch {
+          if (!role) role = 'admin'
+        }
+        supabaseResponse.cookies.set(ROLE_COOKIE, role, {
+          maxAge: ROLE_MAX_AGE,
+          sameSite: 'lax',
+          path: '/',
+          httpOnly: false,
+        })
+      }
 
       const deny = () => {
         const redirectUrl = request.nextUrl.clone()
@@ -228,7 +175,7 @@ export async function updateSession(request: NextRequest) {
         if (role === 'admin') {
           // ok
         } else if (role === 'supervisor') {
-          if (isAdminOnly(pathname)) return deny()
+          if (!supervisorCanAccess(pathname)) return deny()
         } else {
           return deny()
         }
@@ -240,6 +187,12 @@ export async function updateSession(request: NextRequest) {
 
       if (pathname.startsWith('/supervisor') && role !== 'supervisor' && role !== 'admin') {
         return deny()
+      }
+    }
+
+    if (!user && isPublic && request.cookies.get(ROLE_COOKIE)) {
+      if (!hasAuthCookie) {
+        supabaseResponse.cookies.set(ROLE_COOKIE, '', { maxAge: 0, path: '/' })
       }
     }
   } catch {
