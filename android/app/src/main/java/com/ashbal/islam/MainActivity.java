@@ -115,6 +115,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         requestNotificationPermission();
+        requestMediaPermissions();
     }
 
     private boolean handleUri(Uri uri) {
@@ -130,6 +131,8 @@ public class MainActivity extends AppCompatActivity {
                     || host.contains("googleapis.com")
                     || host.contains("gstatic.com")
                     || host.contains("google.com")
+                    || host.contains("jit.si")
+                    || host.contains("8x8.vc")
                     || host.contains("jsdelivr.net")
                     || host.contains("cdn.jsdelivr.net")) {
                 return false;
@@ -163,6 +166,19 @@ public class MainActivity extends AppCompatActivity {
             startActivity(intent);
         } catch (ActivityNotFoundException e) {
             Toast.makeText(this, "مفيش تطبيق يفتح الرابط ده", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void requestMediaPermissions() {
+        java.util.List<String> need = new java.util.ArrayList<>();
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            need.add(Manifest.permission.CAMERA);
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            need.add(Manifest.permission.RECORD_AUDIO);
+        }
+        if (!need.isEmpty()) {
+            ActivityCompat.requestPermissions(this, need.toArray(new String[0]), 1002);
         }
     }
 
