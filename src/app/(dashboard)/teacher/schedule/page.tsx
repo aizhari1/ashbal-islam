@@ -3,11 +3,12 @@ import { createClient } from '@/lib/supabase/server'
 import { serviceClient } from '@/lib/supabase/service'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
+import CopyLinkButton from '@/components/CopyLinkButton'
+import { meetingLinkOf, selectWithMeetingLink } from '@/lib/meeting-link'
 
 export const dynamic = 'force-dynamic'
 
 const DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
-const roomOf = (id: string | number) => `ashbal-${String(id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 24)}`
 const zoomOf = (n: string | null) => (n ? (n.match(/ZOOM=(\S+)/) || [])[1] || null : null)
 const plain = (n: string | null) => (n ? n.replace(/\s*\|?\s*ZOOM=\S+/, '').trim() : '')
 
@@ -20,17 +21,27 @@ export default async function TeacherSchedulePage() {
   const { data: teacher } = await supabase.from('teachers').select('id, name').eq('profile_id', user.id).maybeSingle()
 
   let entries: any[] = []
+  let hasLinkColumn = true
   if (teacher) {
-    const { data } = await serviceClient()
-      .from('schedule_entries')
-      .select(
-        'id, day_of_week, session_date, start_time, duration_minutes, status, notes, students(name, code, phone)'
-      )
-      .eq('teacher_id', teacher.id)
-      .order('day_of_week')
-      .order('start_time')
-      .limit(500)
-    entries = data ?? []
+    const cols = (withLink: boolean) =>
+      `id, day_of_week, session_date, start_time, duration_minutes, status, notes${withLink ? ', meeting_url' : ''}, students(name, code, phone)`
+    const r = await selectWithMeetingLink<any>((withLink) =>
+      serviceClient()
+        .from('schedule_entries')
+        .select(cols(withLink))
+        .eq('teacher_id', teacher.id)
+        .order('day_of_week')
+        .order('start_time')
+        .limit(500)
+    )
+    entries = r.rows
+    hasLinkColumn = r.hasColumn
+  }
+  // كام طالب على نفس الرابط — الموعد اللي فيه أكتر من طالب بيشاركوا نفس اللينك
+  const linkCounts = new Map<string, number>()
+  for (const e of entries) {
+    const l = meetingLinkOf(e, hasLinkColumn)
+    if (l) linkCounts.set(l, (linkCounts.get(l) || 0) + 1)
   }
 
   // اليوم بتوقيت القاهرة — لو الجمعة تظهر مواعيد الجمعة تلقائي
@@ -64,7 +75,8 @@ export default async function TeacherSchedulePage() {
   }
 
   function SessionCard({ e }: { e: any }) {
-    const zoom = zoomOf(e.notes)
+    const zoom = meetingLinkOf(e, hasLinkColumn)
+    const shared = zoom ? linkCounts.get(zoom) || 1 : 0
     const student = e.students?.name || '—'
     const code = e.students?.code || ''
     return (
@@ -104,20 +116,28 @@ export default async function TeacherSchedulePage() {
             </p>
           )}
         </div>
-        <Link href={`/meeting/${roomOf(e.id)}`} className="text-[12px] font-bold block mt-2" style={{ color: '#176b52' }}>
-          دخول الحلقة داخل التطبيق
-        </Link>
-        {zoom && (
-          <a
-            href={zoom}
-            target="_blank"
-            rel="noreferrer"
-            className="text-[12px] font-bold block mt-1"
-            style={{ color: '#176b52' }}
-            dir="ltr"
-          >
-            رابط خارجي ↗
-          </a>
+        {zoom ? (
+          <div className="mt-2 flex items-center gap-2 flex-wrap">
+            <a
+              href={zoom}
+              target="_blank"
+              rel="noreferrer"
+              className="text-[12px] font-bold px-3 py-1.5 rounded-full text-white"
+              style={{ background: '#176b52' }}
+            >
+              فتح الحلقة ↗
+            </a>
+            <CopyLinkButton url={zoom} />
+            {shared > 1 && (
+              <span className="text-[10px]" style={{ color: '#6f7974' }}>
+                رابط واحد لـ {shared} طلاب
+              </span>
+            )}
+          </div>
+        ) : (
+          <p className="text-[11px] mt-2" style={{ color: '#8b968f' }}>
+            مفيش رابط لسه — الإشراف بيضيفه من المواعيد الثابتة
+          </p>
         )}
       </div>
     )

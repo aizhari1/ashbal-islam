@@ -6,6 +6,8 @@ import { deleteFixedSchedule, updateFixedSchedule } from '@/app/actions/schedule
 
 const DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
 const zoomOf = (n: string | null) => (n ? (n.match(/ZOOM=(\S+)/) || [])[1] || null : null)
+/** العمود الجديد الأول، والصيغة القديمة من notes كـ fallback */
+const linkOf = (e: any) => (e?.meeting_url ? String(e.meeting_url) : zoomOf(e?.notes))
 const plain = (n: string | null) => (n ? n.replace(/\s*\|?\s*ZOOM=\S+/, '').trim() : '')
 
 export function ScheduleRow({
@@ -18,7 +20,7 @@ export function ScheduleRow({
   const [editing, setEditing] = useState(false)
   const [pending, start] = useTransition()
   const [msg, setMsg] = useState('')
-  const zoom = zoomOf(e.notes)
+  const zoom = linkOf(e)
 
   function run(fn: () => Promise<any>) {
     setMsg('')

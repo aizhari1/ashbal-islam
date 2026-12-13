@@ -94,16 +94,21 @@ export async function getMySessionRoom() {
   // رابط الحلقة (Zoom/Meet) من جدول المواعيد — لكل طالب آخر رابط متسجّل
   const links: Record<string, string> = {}
   try {
-    const { data: sched } = await (sb as any)
-      .from('schedule_entries')
-      .select('student_id, notes, created_at')
-      .eq('teacher_id', teacher.id)
-      .not('student_id', 'is', null)
-      .order('created_at', { ascending: true })
-      .limit(1000)
-    for (const row of sched || []) {
+    const readSched = (withLink: boolean) =>
+      (sb as any)
+        .from('schedule_entries')
+        .select(`student_id, notes, created_at${withLink ? ', meeting_url' : ''}`)
+        .eq('teacher_id', teacher.id)
+        .not('student_id', 'is', null)
+        .order('created_at', { ascending: true })
+        .limit(1000)
+    let schedRes = await readSched(true)
+    if (schedRes.error) schedRes = await readSched(false)
+    for (const row of schedRes.data || []) {
+      const direct = row.meeting_url && /^https:\/\//i.test(String(row.meeting_url)) ? String(row.meeting_url) : null
       const m = String(row.notes || '').match(/ZOOM=(\S+)/)
-      if (m && row.student_id && /^https?:\/\//i.test(m[1])) links[row.student_id] = m[1]
+      const link = direct || (m && /^https?:\/\//i.test(m[1]) ? m[1] : null)
+      if (link && row.student_id) links[row.student_id] = link
     }
   } catch {
     /* الروابط مش حرجة */

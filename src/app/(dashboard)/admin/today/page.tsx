@@ -3,9 +3,10 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { serviceClient } from '@/lib/supabase/service'
 import { todayKey } from '@/lib/dues'
+import CopyLinkButton from '@/components/CopyLinkButton'
+import { meetingLinkOf, selectWithMeetingLink } from '@/lib/meeting-link'
 
 export const dynamic = 'force-dynamic'
-const roomOf = (id: string | number) => `ashbal-${String(id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 24)}`
 const zoomOf = (n: string | null) => (n ? (n.match(/ZOOM=(\S+)/) || [])[1] || null : null)
 
 export default async function TodayPage() {
@@ -36,15 +37,22 @@ export default async function TodayPage() {
     sb = supabase
   }
 
-  const [{ data: entries }, { data: done }] = await Promise.all([
-    sb
-      .from('schedule_entries')
-      .select('id, start_time, duration_minutes, notes, student_id, students(name, code), teachers(name)')
-      .eq('day_of_week', dow)
-      .order('start_time')
-      .limit(500),
+  const cols = (withLink: boolean) =>
+    `id, start_time, duration_minutes, notes${withLink ? ', meeting_url' : ''}, student_id, students(name, code), teachers(name)`
+  const [schedule, { data: done }] = await Promise.all([
+    selectWithMeetingLink<any>((withLink) =>
+      sb.from('schedule_entries').select(cols(withLink)).eq('day_of_week', dow).order('start_time').limit(500)
+    ),
     sb.from('attendance').select('student_id, status').eq('session_date', today),
   ])
+  const entries = schedule.rows
+  const hasLinkColumn = schedule.hasColumn
+  // كام طالب على نفس الرابط
+  const linkCounts = new Map<string, number>()
+  for (const e of entries) {
+    const l = meetingLinkOf(e, hasLinkColumn)
+    if (l) linkCounts.set(l, (linkCounts.get(l) || 0) + 1)
+  }
   const status = new Map((done || []).map((a: any) => [a.student_id, a.status]))
   const finished = (entries || []).filter((e: any) => status.has(e.student_id)).length
   const isSupervisor = role === 'supervisor'
@@ -69,7 +77,8 @@ export default async function TodayPage() {
       <main className="px-4 space-y-2">
         {(entries || []).map((e: any) => {
           const st = status.get(e.student_id) as string | undefined
-          const zoom = zoomOf(e.notes)
+          const zoom = meetingLinkOf(e, hasLinkColumn)
+          const shared = zoom ? linkCounts.get(zoom) || 1 : 0
           const time = (e.start_time || '').slice(0, 5) || ''
           const studentId = e.student_id || ''
           return (
@@ -96,14 +105,29 @@ export default async function TodayPage() {
                   </span>
                 </div>
               </Link>
-              <div className="flex gap-4 mt-1.5">
-                <Link href={`/meeting/${roomOf(e.id)}`} className="text-[12px] font-semibold" style={{ color: '#176b52' }}>
-                  دخول الحلقة داخل التطبيق
-                </Link>
-                {zoom && (
-                  <a href={zoom} target="_blank" rel="noreferrer" className="text-[12px] font-semibold" style={{ color: '#755b1b' }}>
-                    رابط خارجي ↗
-                  </a>
+              <div className="flex gap-2 items-center flex-wrap mt-1.5">
+                {zoom ? (
+                  <>
+                    <a
+                      href={zoom}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[12px] font-bold px-3 py-1.5 rounded-full text-white"
+                      style={{ background: '#176b52' }}
+                    >
+                      فتح الحلقة ↗
+                    </a>
+                    <CopyLinkButton url={zoom} />
+                    {shared > 1 && (
+                      <span className="text-[10px]" style={{ color: '#6f7974' }}>
+                        رابط واحد لـ {shared} طلاب
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <span className="text-[11px]" style={{ color: '#8b968f' }}>
+                    مفيش رابط لسه
+                  </span>
                 )}
               </div>
             </div>

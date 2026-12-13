@@ -76,7 +76,6 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/evaluate') ||
     pathname.startsWith('/student') ||
     pathname.startsWith('/app') ||
-    pathname.startsWith('/meeting') ||
     pathname.startsWith('/api/student-portal') ||
     pathname.startsWith('/api/student-courses') ||
     pathname.startsWith('/api/course-subscribe') ||
