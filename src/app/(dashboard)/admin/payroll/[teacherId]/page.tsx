@@ -2,6 +2,8 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect, notFound } from 'next/navigation'
 import Link from 'next/link'
 import { studentSessionRate } from '@/lib/teacher-payroll'
+import { teacherScores } from '@/lib/cumulative'
+import { currentMonthKey } from '@/lib/dues'
 import { PayrollShare } from '../PayrollShare'
 import { StudentGroupsList } from '../StudentGroupsList'
 
@@ -118,6 +120,18 @@ export default async function TeacherPayrollDetailPage({
   const totalSessions = present.length
   const due = groups.reduce((s, g) => s + g.sessions.length * g.price, 0)
 
+  // تقييم المعلم — من نفس مصدر التقرير التراكمي، ومفيش رقم بيتحسب هنا
+  let score: number | null = null
+  let scoreCount = 0
+  const scoreMonth = key === 'all' ? currentMonthKey() : key
+  try {
+    const row = (await teacherScores(scoreMonth)).get(teacherId)
+    score = row?.composite ?? null
+    scoreCount = row?.evaluationCount ?? 0
+  } catch {
+    /* التقييم مش حرج */
+  }
+
   const shareGroups = groups.map((g) => ({
     name: g.name,
     code: g.code,
@@ -143,6 +157,25 @@ export default async function TeacherPayrollDetailPage({
           </p>
         </div>
       </header>
+
+      <section className="px-4 mb-3">
+        <Link
+          href={`/admin/cumulative/${teacherId}?month=${scoreMonth}`}
+          className="card p-3 flex items-center justify-between"
+        >
+          <div>
+            <p className="text-[12px] font-bold" style={{ color: '#3f4944' }}>
+              تقييم المعلم · {scoreMonth}
+            </p>
+            <p className="text-[11px] mt-0.5" style={{ color: '#6f7974' }}>
+              {score == null ? 'مفيش تقييمات لهذا الشهر' : `من ${scoreCount} تقييم · التفاصيل`}
+            </p>
+          </div>
+          <span className="text-[18px] font-bold" style={{ color: score == null ? '#8b968f' : '#176b52' }}>
+            {score == null ? '—' : `${score} / 5`}
+          </span>
+        </Link>
+      </section>
 
       <section className="px-4 mb-4 grid grid-cols-3 gap-2">
         <div className="card p-3 text-center">

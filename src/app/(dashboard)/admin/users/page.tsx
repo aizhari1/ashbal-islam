@@ -2,6 +2,8 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { UsersClient } from './UsersClient'
+import { teacherScores } from '@/lib/cumulative'
+import { currentMonthKey } from '@/lib/dues'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,6 +25,14 @@ export default async function UsersPage() {
     supabase.from('teachers').select('id, code, name, profile_id, is_active').order('name'),
   ])
 
+  // تقييم كل معلم من نفس مصدر التقرير التراكمي (مفيش رقم بيتحسب هنا)
+  let scores = new Map<string, { composite: number | null; evaluationCount: number }>()
+  try {
+    scores = await teacherScores(currentMonthKey())
+  } catch {
+    /* التقييم مش حرج للصفحة */
+  }
+
   // عدد الطلاب لكل معلم
   const teacherIds = (teachers || []).map((t) => t.id)
   let counts: Record<string, number> = {}
@@ -41,6 +51,8 @@ export default async function UsersPage() {
   const teachersWithCount = (teachers || []).map((t) => ({
     ...t,
     student_count: counts[t.id] || 0,
+    score: scores.get(t.id)?.composite ?? null,
+    score_count: scores.get(t.id)?.evaluationCount ?? 0,
   }))
 
   return (

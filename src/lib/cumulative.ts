@@ -324,3 +324,13 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
   for (const r of rows) if (r.composite != null) r.rank = ++n
   return rows
 }
+
+
+/**
+ * درجات المعلمين لمصدر واحد: أي شاشة تانية عايزة تعرض تقييم معلم بتستدعي دي،
+ * فمفيش شاشة بتخترع رقمها. نفس الإعدادات ونفس المعايير بتاعة التقرير التراكمي.
+ */
+export async function teacherScores(month: string): Promise<Map<string, CumRow>> {
+  const rows = await computeCumulative(month)
+  return new Map(rows.map((r) => [r.id, r]))
+}

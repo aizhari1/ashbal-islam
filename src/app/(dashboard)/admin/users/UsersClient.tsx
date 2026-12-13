@@ -30,6 +30,8 @@ type Teacher = {
   profile_id?: string | null
   is_active?: boolean | null
   student_count?: number
+  score?: number | null
+  score_count?: number
 }
 
 export function UsersClient({
@@ -113,6 +115,16 @@ export function UsersClient({
                     </p>
                     <p className="text-[11px] mt-0.5" style={{ color: '#6f7974' }}>
                       طلاب مربوطين: <b>{sc}</b>
+                    </p>
+                    <p className="text-[11px] mt-0.5" style={{ color: t.score == null ? '#8b968f' : '#755b1b' }}>
+                      التقييم:{' '}
+                      {t.score == null ? (
+                        <b>— (مفيش تقييمات)</b>
+                      ) : (
+                        <>
+                          <b>{t.score} / 5</b> ({t.score_count} تقييم)
+                        </>
+                      )}
                     </p>
                   </div>
                   <span className={t.is_active ? 'badge-ok' : 'badge-err'}>{t.is_active ? 'نشط' : 'موقوف'}</span>
