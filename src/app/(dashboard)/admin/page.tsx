@@ -61,7 +61,13 @@ export default async function AdminDashboard({
       icon: 'trending_up',
       title: 'التحليلات المالية',
       // خانة واحدة للدخل والشهري والباقات — والملخص نفسه على وش الخانة
-      desc: `محصّل ${collected.toLocaleString('en-US')}ج · مستحق ${summary.dueTotal.toLocaleString('en-US')}ج · الدخل والشهري والباقات`,
+      // «مستحق» = النشطين بس (قاعدة الإدارة). فلوس الموقوفين بتظهر في القائمة لوحدها ومش بتتحسب هنا.
+      desc:
+        `محصّل ${collected.toLocaleString('en-US')}ج · مستحق النشطين ${summary.dueTotal.toLocaleString('en-US')}ج` +
+        (summary.stoppedDueTotal > 0
+          ? ` · موقوفين ${summary.stoppedDueTotal.toLocaleString('en-US')}ج (مش محسوب)`
+          : '') +
+        ` · الدخل والشهري والباقات`,
       color: '#176b52',
     },
     { href: '/admin/payroll', icon: 'account_balance_wallet', title: 'مسير الرواتب', desc: 'حصص × سعر · صرف/تسوية مالية', color: '#755b1b' },

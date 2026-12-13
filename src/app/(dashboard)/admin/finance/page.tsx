@@ -58,18 +58,21 @@ export default async function FinanceReminderPage() {
       lastContact[c.entity_id] = String((c.details as any)?.status || 'لم يتم الاتصال')
   }
 
-  const total = dueList.reduce((s, x) => s + x.outstanding, 0)
   // اللي وقفوا أو انسحبوا وعليهم مستحق — كانوا بيتشالوا من القائمة قبل كده
   const stopped = dueList.filter((s) => s.status !== 'نشط' && s.status !== 'active')
   const actives = dueList.filter((s) => s.status === 'نشط' || s.status === 'active')
   // مجموعتين: النشطين، واللي وقفوا/انسحبوا وعليهم مستحق (كانوا مختفيين خالص قبل كده)
+  const activeTotal = actives.reduce((a, r) => a + r.outstanding, 0)
+  const stoppedTotal = stopped.reduce((a, r) => a + r.outstanding, 0)
+  // الإجمالي المحسوب = النشطين بس. الموقوفين ليهم سطرهم ومبلغهم، ومكتوب صراحة إنه مش محسوب.
   const groups = [
-    { key: 'active', title: stopped.length ? 'نشطين' : '', rows: actives, total: actives.reduce((a, r) => a + r.outstanding, 0) },
+    { key: 'active', title: stopped.length ? 'نشطين' : '', note: '', rows: actives, total: activeTotal },
     {
       key: 'stopped',
       title: stopped.length ? 'موقوف / منسحب عليهم مستحق' : '',
+      note: stopped.length ? 'مش داخل إجمالي المستحق' : '',
       rows: stopped,
-      total: stopped.reduce((a, r) => a + r.outstanding, 0),
+      total: stoppedTotal,
     },
   ].filter((g) => g.rows.length > 0)
 
@@ -84,8 +87,9 @@ export default async function FinanceReminderPage() {
             طلاب محتاجين تذكير بالدفع
           </h1>
           <p className="text-[11px]" style={{ color: '#6f7974' }}>
-            {dueList.length} طالب أكملوا باقتهم · {total.toLocaleString('ar-EG')} ج.م
-            {stopped.length > 0 && ` · منهم ${stopped.length} موقوف/منسحب عليهم مستحق`}
+            مستحق النشطين: {activeTotal.toLocaleString('ar-EG')} ج.م · {actives.length} طالب
+            {stopped.length > 0 &&
+              ` · ${stopped.length} موقوف/منسحب عليهم ${stoppedTotal.toLocaleString('ar-EG')} ج.م (مش محسوب)`}
           </p>
         </div>
       </header>
@@ -94,6 +98,7 @@ export default async function FinanceReminderPage() {
         <div className="card p-3 text-[11px] leading-relaxed" style={{ color: '#3f4944', background: '#e8f7f0' }}>
           يظهر الطالب بعد خلص حصص باقته بعد آخر دفعة، حتى لو حالته «موقوف» أو «منسحب» وعليه فلوس.
           أول ما تتسجّل دفعة (من الإدارة أو الإشراف) بيتشال من القائمة عند الطرفين معًا.
+          إجمالي «مستحق» في اللوحة بيحسب النشطين بس — مبلغ الموقوفين بيتعرض في سطره لوحده ومش داخل الإجمالي.
         </div>
       </div>
 
@@ -106,9 +111,16 @@ export default async function FinanceReminderPage() {
           <div key={g.key} className="space-y-3">
             {g.title && (
               <div className="flex items-center justify-between pt-1">
-                <p className="text-[12px] font-bold" style={{ color: g.key === 'stopped' ? '#8a5a12' : '#00513c' }}>
-                  {g.title}
-                </p>
+                <div>
+                  <p className="text-[12px] font-bold" style={{ color: g.key === 'stopped' ? '#8a5a12' : '#00513c' }}>
+                    {g.title}
+                  </p>
+                  {g.note && (
+                    <p className="text-[10px] font-bold" style={{ color: '#8a5a12' }}>
+                      {g.note}
+                    </p>
+                  )}
+                </div>
                 <p className="text-[11px]" style={{ color: '#6f7974' }}>
                   {g.rows.length} طالب · {g.total.toLocaleString('ar-EG')} ج.م
                 </p>

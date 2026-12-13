@@ -169,8 +169,12 @@ export async function loadDuesInputs(supabase: SupabaseClient): Promise<DuesInpu
 
 export type DuesResult = {
   dueList: ReminderRow[]
+  /** إجمالي النشطين بس — ده اللي بيدخل «مستحق» في اللوحة */
   total: number
   count: number
+  /** اللي وقفوا/انسحبوا وعليهم فلوس — بيتعرضوا في القائمة ومش داخل الإجمالي */
+  stoppedTotal: number
+  stoppedCount: number
   updated: number
   students: ReminderStudent[]
 }
@@ -211,10 +215,19 @@ export async function computeAndSyncDues(
     }
   }
 
+  /**
+   * قاعدة الإدارة: «احنا مش بنحسب فلوس الموقوفين».
+   * الموقوفين/المنسحبين بيفضلوا في القائمة عشان المتابعة، لكن الإجمالي المحسوب
+   * (اللي بيظهر في اللوحة) بيحسب النشطين بس.
+   */
+  const activeRows = dueList.filter((r) => r.status === 'نشط' || r.status === 'active')
+  const stoppedRows = dueList.filter((r) => !(r.status === 'نشط' || r.status === 'active'))
   return {
     dueList,
-    total: dueList.reduce((sum, r) => sum + r.outstanding, 0),
-    count: dueList.length,
+    total: activeRows.reduce((sum, r) => sum + r.outstanding, 0),
+    count: activeRows.length,
+    stoppedTotal: stoppedRows.reduce((sum, r) => sum + r.outstanding, 0),
+    stoppedCount: stoppedRows.length,
     updated,
     students,
   }
@@ -226,6 +239,8 @@ export type DuesSummary = {
   paymentsCount: number
   dueTotal: number
   dueCount: number
+  stoppedDueTotal: number
+  stoppedDueCount: number
   topDues: { id: string; name: string; code: string; amount_due: number; phone: string | null }[]
 }
 
@@ -258,6 +273,8 @@ export async function getDuesSummary(
       paymentsCount: payments.length,
       dueTotal: dues.total,
       dueCount: dues.count,
+      stoppedDueTotal: dues.stoppedTotal,
+      stoppedDueCount: dues.stoppedCount,
       topDues: [...dues.dueList]
         .sort((a, b) => b.outstanding - a.outstanding)
         .slice(0, 8)
@@ -275,7 +292,7 @@ export async function getDuesSummary(
       stored = await fetchAll<any>((from, to) =>
         supabase
           .from('students')
-          .select('id, name, code, amount_due, phone, prepaid_until')
+          .select('id, name, code, amount_due, phone, prepaid_until, status')
           .gt('amount_due', 0)
           .order('id')
           .range(from, to)
@@ -284,19 +301,24 @@ export async function getDuesSummary(
       stored = await fetchAll<any>((from, to) =>
         supabase
           .from('students')
-          .select('id, name, code, amount_due, phone')
+          .select('id, name, code, amount_due, phone, status')
           .gt('amount_due', 0)
           .order('id')
           .range(from, to)
       )
     }
     const open = stored.filter((d) => !isPrepaidCoveringMonth(d.prepaid_until, monthKey))
+    // نفس القاعدة هنا كمان: الإجمالي للنشطين بس
+    const openActive = open.filter((d) => !d.status || d.status === 'نشط' || d.status === 'active')
+    const openStopped = open.filter((d) => d.status && d.status !== 'نشط' && d.status !== 'active')
     return {
       monthKey,
       collected,
       paymentsCount: payments.length,
-      dueTotal: open.reduce((s, d) => s + Number(d.amount_due || 0), 0),
-      dueCount: open.length,
+      dueTotal: openActive.reduce((s, d) => s + Number(d.amount_due || 0), 0),
+      dueCount: openActive.length,
+      stoppedDueTotal: openStopped.reduce((s, d) => s + Number(d.amount_due || 0), 0),
+      stoppedDueCount: openStopped.length,
       topDues: [...open]
         .sort((a, b) => Number(b.amount_due) - Number(a.amount_due))
         .slice(0, 8)
