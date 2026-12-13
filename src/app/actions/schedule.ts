@@ -55,8 +55,10 @@ export async function addFixedSchedule(formData: FormData) {
   if (link.url) row.meeting_url = link.url
   let { error } = await supabase.from('schedule_entries').insert(row)
   if (error && /meeting_url/.test(error.message || '')) {
-    // العمود لسه مش موجود (الـ migration ما اتنفذتش) — بنحفظ من غير الرابط بدل ما نفشل
+    // العمود لسه مش موجود (الـ migration ما اتنفذتش) — بنحفظ الرابط بالصيغة القديمة في notes
+    // عشان ما يضيعش، ومسار القراءة بيرجعه من notes لحد ما العمود يبقى موجود
     delete row.meeting_url
+    if (link.url) row.notes = `${notes ? notes + ' | ' : ''}ZOOM=${link.url}`
     ;({ error } = await supabase.from('schedule_entries').insert(row))
   }
   if (error) return { error: error.message }
@@ -102,6 +104,8 @@ export async function addBulkFixedSchedule(formData: FormData) {
     const plain = rows.map((r: any) => {
       const c = { ...r }
       delete c.meeting_url
+      // نفس السبب: الرابط بيتحفظ في notes بدل ما يضيع
+      if (link.url) c.notes = `${notes ? notes + ' | ' : ''}ZOOM=${link.url}`
       return c
     })
     ;({ error } = await supabase.from('schedule_entries').insert(plain))
@@ -147,8 +151,11 @@ export async function updateFixedSchedule(formData: FormData) {
   if (teacher_id) patch.teacher_id = teacher_id
   let { error } = await supabase.from('schedule_entries').update(patch).eq('id', id)
   if (error && /meeting_url/.test(error.message || '')) {
-    const p2 = { ...patch }
+    const p2: Record<string, unknown> = { ...patch }
     delete p2.meeting_url
+    if (formData.has('zoom_link') && link.url) {
+      p2.notes = `${String(patch.notes || '') ? String(patch.notes) + ' | ' : ''}ZOOM=${link.url}`
+    }
     ;({ error } = await supabase.from('schedule_entries').update(p2).eq('id', id))
   }
   if (error) return { error: error.message }
