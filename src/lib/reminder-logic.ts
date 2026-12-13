@@ -27,6 +27,8 @@ export type ReminderRow = {
   code: string
   name: string
   phone: string | null
+  /** حالة الطالب — بنعرضها في الصف عشان يبان الموقوف/المنسحب */
+  status: string
   outstanding: number
   sessions_taken: number
   due_date: string
@@ -63,8 +65,12 @@ export function computeDueReminders(
   const out: ReminderRow[] = []
 
   for (const s of students) {
-    if (s.status && s.status !== 'نشط' && s.status !== 'active') continue
-
+    /**
+     * مفيش فلترة بالحالة هنا.
+     * الطالب اللي خلّص اشتراكه بيتحوّل «موقوف» في أغلب الأحيان، وكان بيتشال من
+     * القائمة وهو عليه فلوس. بنحسبه زي أي حد، وبعدين لو مفيش مستحق خالص بيتشال
+     * من القائمة تحت (outstanding <= 0)، وبنرجّع حالته مع الصف عشان تبان.
+     */
     const size = packageSize(s)
     const lp = lastPay[s.id]
     const days = attDays[s.id] || []
@@ -130,6 +136,7 @@ export function computeDueReminders(
       code: s.code,
       name: s.name,
       phone: s.phone,
+      status: s.status || 'نشط',
       outstanding: Math.round(outstanding * 100) / 100,
       sessions_taken: sessionsAfterPay,
       due_date: dueDate,
@@ -138,5 +145,7 @@ export function computeDueReminders(
     })
   }
 
-  return out.sort((a, b) => b.outstanding - a.outstanding)
+  // النشط الأول، وبعديه اللي وقفوا/انسحبوا وعليهم مستحق — كل جوه مجموعته بالأكبر مستحق
+  const active = (r: ReminderRow) => (r.status === 'نشط' || r.status === 'active' ? 1 : 0)
+  return out.sort((a, b) => active(b) - active(a) || b.outstanding - a.outstanding)
 }

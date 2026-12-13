@@ -22,6 +22,7 @@ export default async function CumulativeTeacherPage({
   const r = rows.find((x) => x.id === teacherId)
   if (!r) redirect(`/admin/cumulative?month=${month}`)
 
+  const ranked = rows.filter((x) => x.rank != null).length
   const items: { label: string; value: string; hint?: string }[] = [
     {
       label: 'تقييم الإدارة',
@@ -36,7 +37,13 @@ export default async function CumulativeTeacherPage({
     {
       label: 'فتح الكاميرا',
       value: r.cameraRate != null ? `${r.cameraRate}%` : '—',
-      hint: r.cameraTotal ? `${r.cameraOpen} مفتوحة من ${r.cameraTotal}` : 'مفيش تسجيلات كاميرا',
+      hint: r.cameraTotal
+        ? `${r.cameraTotal} جلسة: ` +
+          Object.entries(r.cameraCounts)
+            .filter(([, n]) => n > 0)
+            .map(([k, n]) => `${k} ${n}`)
+            .join(' · ')
+        : 'مفيش تسجيلات كاميرا',
     },
     {
       label: 'تقييم أولياء الأمور',
@@ -63,7 +70,8 @@ export default async function CumulativeTeacherPage({
         <div>
           <h1 className="text-[16px] font-bold">{r.name}</h1>
           <p className="text-[11px]" style={{ color: '#6f7974' }}>
-            {month} · الترتيب {r.rank} من {rows.length}
+            {month}
+            {r.rank != null ? ` · الترتيب ${r.rank} من ${ranked}` : ' · بدون تقييم (مش في الترتيب)'}
           </p>
         </div>
       </header>
@@ -73,13 +81,30 @@ export default async function CumulativeTeacherPage({
           <p className="text-[12px]" style={{ color: '#6f7974' }}>
             الدرجة المركبة (كل المعايير)
           </p>
-          <p className="text-[36px] font-bold" style={{ color: '#176b52' }}>
-            {r.composite ?? '—'}
-          </p>
-          <p className="text-[13px] font-bold" style={{ color: '#755b1b' }}>
-            الترتيب {r.rank} / {rows.length}
-            {r.rank === 1 ? ' · المرشح المثالي هذا الشهر' : ''}
-          </p>
+          {r.composite != null ? (
+            <p className="text-[36px] font-bold" style={{ color: '#176b52' }}>
+              {r.composite}
+            </p>
+          ) : (
+            <p className="text-[20px] font-bold" style={{ color: '#8b968f' }}>
+              بدون تقييم
+            </p>
+          )}
+          {r.rank != null ? (
+            <p className="text-[13px] font-bold" style={{ color: '#755b1b' }}>
+              الترتيب {r.rank} / {ranked}
+              {r.rank === 1 ? ' · المرشح المثالي هذا الشهر' : ''}
+            </p>
+          ) : (
+            <p className="text-[12px] font-bold" style={{ color: '#8a5a12' }}>
+              مفيش تقييمات لهذا الشهر، فمفيش درجة ولا ترتيب — البيانات تحت للعرض بس
+            </p>
+          )}
+          {r.usedCriteria.length > 0 && (
+            <p className="text-[11px] mt-1" style={{ color: '#6f7974' }}>
+              الدرجة محسوبة من: {r.usedCriteria.join(' · ')}
+            </p>
+          )}
         </div>
 
         <div className="card divide-y" style={{ borderColor: '#e3efe8' }}>

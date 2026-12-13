@@ -34,7 +34,7 @@ export default async function CumulativePage({
       <div className="px-4 mb-3">
         <div className="card p-3 text-[11px] leading-relaxed" style={{ color: '#3f4944', background: '#e8f7f0' }}>
           الترتيب من: تقييم الإدارة + تقييم الإشراف (جلسة/كاميرا) + أولياء الأمور + نسبة التوقف/الانسحاب.
-          المعلم الأعلى درجة = الأنسب للاعتماد.
+          المعلم الأعلى درجة = الأنسب للاعتماد. اللي من غير تقييمات يظهر «—» وما بيتحسبش في الترتيب.
         </div>
       </div>
 
@@ -46,20 +46,32 @@ export default async function CumulativePage({
             className="card p-3.5 flex items-start gap-3 block"
           >
             <span
-              className="w-9 h-9 rounded-full flex items-center justify-center text-[13px] font-bold text-white shrink-0"
-              style={{ background: r.rank <= 3 ? '#176b52' : '#3d665a' }}
+              className="w-9 h-9 rounded-full flex items-center justify-center text-[13px] font-bold shrink-0"
+              style={
+                r.rank == null
+                  ? { background: '#f1f5f2', color: '#8b968f', border: '1px dashed #cde8dc' }
+                  : { background: r.rank <= 3 ? '#176b52' : '#3d665a', color: '#fff' }
+              }
             >
-              {r.rank}
+              {r.rank ?? '—'}
             </span>
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <p className="font-bold text-[14px] truncate">{r.name}</p>
-                <span className="text-[18px] font-bold shrink-0" style={{ color: '#176b52' }}>
+                <span
+                  className="text-[18px] font-bold shrink-0"
+                  style={{ color: r.composite == null ? '#8b968f' : '#176b52' }}
+                >
                   {r.composite ?? '—'}
                 </span>
               </div>
               <p className="text-[11px] mt-1 leading-relaxed" style={{ color: '#6f7974' }}>
                 إدارة {r.admin ?? '—'} · إشراف {r.sup ?? '—'} · أولياء {r.parent ?? '—'}
+              </p>
+              <p className="text-[11px] leading-relaxed" style={{ color: '#6f7974' }}>
+                {r.composite == null
+                  ? 'بدون تقييم هذا الشهر — مش داخل الترتيب'
+                  : `من ${r.usedCriteria.length} معايير: ${r.usedCriteria.join(' · ')}`}
               </p>
               <p className="text-[11px] leading-relaxed" style={{ color: '#6f7974' }}>
                 انسحاب/إيقاف {r.lossRate}% · حصص {r.sessions}

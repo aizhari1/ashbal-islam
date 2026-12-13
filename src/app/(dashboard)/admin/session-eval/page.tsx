@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { saveSessionTeacherEval } from './actions'
 import Link from 'next/link'
 import { todayKey } from '@/lib/dues'
+import { CAMERA_STATES, cameraColor, type CameraState } from '@/lib/camera'
 
 type Teacher = { id: string; name: string }
 type Student = { id: string; name: string; code: string | null; teacher_id: string | null }
@@ -29,7 +30,7 @@ export default function SessionEvalPage() {
   const [studentId, setStudentId] = useState('')
   const [sessionDate, setSessionDate] = useState(todayKey())
   const [attendanceId, setAttendanceId] = useState('')
-  const [camera, setCamera] = useState<'مفتوحة' | 'مغلقة' | 'جزئي'>('مفتوحة')
+  const [camera, setCamera] = useState<CameraState>('مفتوحة')
   const [performance, setPerformance] = useState(4)
   const [quality, setQuality] = useState(4)
   const [notes, setNotes] = useState('')
@@ -188,8 +189,8 @@ export default function SessionEvalPage() {
 
           <div>
             <label className="text-[11px] font-bold block mb-1">الكاميرا</label>
-            <div className="grid grid-cols-3 gap-1.5">
-              {(['مفتوحة', 'جزئي', 'مغلقة'] as const).map((c) => (
+            <div className="grid grid-cols-4 gap-1.5">
+              {CAMERA_STATES.map((c) => (
                 <button
                   key={c}
                   type="button"
@@ -197,7 +198,7 @@ export default function SessionEvalPage() {
                   className="py-2 rounded-xl text-[12px] font-bold"
                   style={{
                     background:
-                      camera === c ? (c === 'مغلقة' ? '#ba1a1a' : c === 'جزئي' ? '#d49a35' : '#176b52') : '#fff',
+                      camera === c ? cameraColor(c) : '#fff',
                     color: camera === c ? '#fff' : '#3f4944',
                     border: '1px solid #cde8dc',
                   }}

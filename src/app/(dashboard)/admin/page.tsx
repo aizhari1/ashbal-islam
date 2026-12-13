@@ -56,7 +56,14 @@ export default async function AdminDashboard({
   const collected = summary.collected
 
   const menuAll = [
-    { href: '/admin/income', icon: 'trending_up', title: 'التحليلات المالية', desc: 'تحليل الدخل · الملخص الشهري · الباقات', color: '#176b52' },
+    {
+      href: '/admin/income',
+      icon: 'trending_up',
+      title: 'التحليلات المالية',
+      // خانة واحدة للدخل والشهري والباقات — والملخص نفسه على وش الخانة
+      desc: `محصّل ${collected.toLocaleString('en-US')}ج · مستحق ${summary.dueTotal.toLocaleString('en-US')}ج · الدخل والشهري والباقات`,
+      color: '#176b52',
+    },
     { href: '/admin/payroll', icon: 'account_balance_wallet', title: 'مسير الرواتب', desc: 'حصص × سعر · صرف/تسوية مالية', color: '#755b1b' },
     { href: '/admin/certificates', icon: 'workspace_premium', title: 'شهادات التقدير', desc: 'قوالب متعددة · تُرسل للطالب واتساب', color: '#755b1b' },
     { href: '/admin/today', icon: 'today', title: 'جدول اليوم', desc: 'حصص النهارده عند كل المعلمين', color: '#176b52' },

@@ -1,5 +1,8 @@
 import { serviceClient } from '@/lib/supabase/service'
+import { createClient } from '@/lib/supabase/server'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { monthBounds } from '@/lib/dues'
+import { CAMERA_STATES, cameraScore, emptyCameraCounts } from '@/lib/camera'
 
 const r1 = (n: number) => Math.round(n * 10) / 10
 
@@ -61,13 +64,17 @@ export type CumRow = {
   cameraOpen: number
   cameraTotal: number
   cameraRate: number | null
+  /** عدد كل حالة كاميرا على حدة — عشان تبان التفاصيل مش رقم مخلوط */
+  cameraCounts: Record<string, number>
   sessions: number
   students: number
   withdrawn: number
   paused: number
   lossRate: number
   composite: number | null
-  rank: number
+  /** المعايير اللي دخلت في الدرجة فعلاً (لو مفيش ولا تقييم يبقى فاضي) */
+  usedCriteria: string[]
+  rank: number | null
   notes: string[]
   recentSessionNotes: string[]
 }
@@ -77,7 +84,13 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
   const { start, end } = monthBounds(month)
   const from = `${start}T00:00:00+02:00`
   const to = `${end}T23:59:59+02:00`
-  const sb = serviceClient()
+  // في الإنتاج بنقرأ بمفتاح السيرفس. لو مش مضبوط (تشغيل محلي) بنستخدم جلسة الأدمن نفسها.
+  let sb: SupabaseClient
+  try {
+    sb = serviceClient()
+  } catch {
+    sb = await createClient()
+  }
   const [{ data: teachers }, students, logs, sessions] = await Promise.all([
     sb.from('teachers').select('id, name').eq('is_active', true),
     fetchAll<any>((f, t) => sb.from('students').select('id, teacher_id, status').order('id').range(f, t)),
@@ -123,6 +136,9 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
         qual: [0, 0],
         camOpen: 0,
         camTotal: 0,
+        camScore: 0,
+        camScored: 0,
+        camCounts: emptyCameraCounts(),
         sessions: 0,
         students: 0,
         withdrawn: 0,
@@ -179,6 +195,13 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
       if (d.camera) {
         t.camTotal++
         if (d.camera === 'مفتوحة') t.camOpen++
+        if (t.camCounts[d.camera] == null) t.camCounts[d.camera] = 0
+        t.camCounts[d.camera]++
+        const sc = cameraScore(d.camera)
+        if (sc != null) {
+          t.camScore += sc
+          t.camScored++
+        }
       }
       if (d.notes) t.sessionNotes.push(`${d.session_date || ''}: ${d.notes}`)
     } else if (l.action === 'admin_teacher_eval') {
@@ -211,27 +234,36 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
 
       const admin = t.aN ? r1(t.aSum / t.aN) : null
       const lossRate = t.students ? Math.round(((t.withdrawn + t.paused) / t.students) * 100) : 0
-      const cameraRate = t.camTotal ? Math.round((t.camOpen / t.camTotal) * 100) : null
+      // درجة الكاميرا = متوسط أوزان الحالات (مفتوحة 100 · فتحت متأخر 75 · جزئي 50 · مغلقة 0)
+      const cameraRate = t.camScored ? Math.round(t.camScore / t.camScored) : null
+      const cameraCounts: Record<string, number> = CAMERA_STATES.reduce(
+        (m, k) => ((m[k] = Number(t.camCounts[k] || 0)), m),
+        {} as Record<string, number>
+      )
 
-      // درجة مركبة: أولياء 35% · إشراف 30% · إدارة 25% · استقرار (عكس الانسحاب) 10%
+      /**
+       * درجة مركبة: أولياء 35% · إشراف 30% · إدارة 25% · استقرار (عكس الانسحاب) 10%
+       *
+       * قاعدة مهمة: لو مفيش ولا تقييم حقيقي (أولياء/إشراف/إدارة) تبقى الدرجة «—».
+       * قبل كده الاستقرار لوحده كان بيدي 5/5 لأي معلم من غير تقييمات، وكان يتصدّر الترتيب.
+       */
+      const stability = r1(5 * (1 - Math.min(100, lossRate) / 100))
+      const parts: { key: string; w: number; v: number }[] = []
+      if (parent != null) parts.push({ key: 'أولياء الأمور', w: 0.35, v: parent })
+      if (supNorm != null) parts.push({ key: 'الإشراف', w: 0.3, v: Math.min(5, supNorm) })
+      if (admin != null) parts.push({ key: 'الإدارة', w: 0.25, v: admin })
+      const hasRatings = parts.length > 0
       let c = 0
       let w = 0
-      if (parent != null) {
-        c += parent * 0.35
-        w += 0.35
+      for (const p of parts) {
+        c += p.v * p.w
+        w += p.w
       }
-      if (supNorm != null) {
-        c += Math.min(5, supNorm) * 0.3
-        w += 0.3
+      if (hasRatings) {
+        c += stability * 0.1
+        w += 0.1
+        parts.push({ key: 'استقرار الطلاب', w: 0.1, v: stability })
       }
-      if (admin != null) {
-        c += admin * 0.25
-        w += 0.25
-      }
-      // استقرار الطلاب: 5 = بدون انسحاب/إيقاف، ينخفض مع نسبة الخسارة
-      const stability = r1(5 * (1 - Math.min(100, lossRate) / 100))
-      c += stability * 0.1
-      w += 0.1
 
       return {
         id: t.id,
@@ -251,21 +283,29 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
         cameraOpen: t.camOpen,
         cameraTotal: t.camTotal,
         cameraRate,
+        cameraCounts,
         sessions: t.sessions,
         students: t.students,
         withdrawn: t.withdrawn,
         paused: t.paused,
         lossRate,
-        composite: w ? r1(c / w) : null,
-        rank: 0,
+        composite: hasRatings && w ? r1(c / w) : null,
+        usedCriteria: hasRatings ? parts.map((p) => p.key) : [],
+        rank: null,
         notes: t.notes.slice(0, 8),
         recentSessionNotes: t.sessionNotes.slice(-8).reverse(),
       } as CumRow
     })
-    .sort((a, b) => (b.composite || 0) - (a.composite || 0))
+    .sort((a, b) => {
+      // اللي عنده درجة الأول، وبعدين اللي من غير تقييم (من غير ترتيب)
+      if (a.composite == null && b.composite == null) return b.sessions - a.sessions
+      if (a.composite == null) return 1
+      if (b.composite == null) return -1
+      return b.composite - a.composite
+    })
 
-  rows.forEach((r, i) => {
-    r.rank = i + 1
-  })
+  // الترتيب بين اللي عندهم تقييم بس — الباقي rank = null ويظهر «—»
+  let n = 0
+  for (const r of rows) if (r.composite != null) r.rank = ++n
   return rows
 }

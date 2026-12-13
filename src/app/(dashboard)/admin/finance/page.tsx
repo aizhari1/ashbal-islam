@@ -59,6 +59,19 @@ export default async function FinanceReminderPage() {
   }
 
   const total = dueList.reduce((s, x) => s + x.outstanding, 0)
+  // اللي وقفوا أو انسحبوا وعليهم مستحق — كانوا بيتشالوا من القائمة قبل كده
+  const stopped = dueList.filter((s) => s.status !== 'نشط' && s.status !== 'active')
+  const actives = dueList.filter((s) => s.status === 'نشط' || s.status === 'active')
+  // مجموعتين: النشطين، واللي وقفوا/انسحبوا وعليهم مستحق (كانوا مختفيين خالص قبل كده)
+  const groups = [
+    { key: 'active', title: stopped.length ? 'نشطين' : '', rows: actives, total: actives.reduce((a, r) => a + r.outstanding, 0) },
+    {
+      key: 'stopped',
+      title: stopped.length ? 'موقوف / منسحب عليهم مستحق' : '',
+      rows: stopped,
+      total: stopped.reduce((a, r) => a + r.outstanding, 0),
+    },
+  ].filter((g) => g.rows.length > 0)
 
   return (
     <div className="min-h-dvh max-w-lg mx-auto pb-24" style={{ background: '#eefdf6' }}>
@@ -72,14 +85,15 @@ export default async function FinanceReminderPage() {
           </h1>
           <p className="text-[11px]" style={{ color: '#6f7974' }}>
             {dueList.length} طالب أكملوا باقتهم · {total.toLocaleString('ar-EG')} ج.م
+            {stopped.length > 0 && ` · منهم ${stopped.length} موقوف/منسحب عليهم مستحق`}
           </p>
         </div>
       </header>
 
       <div className="px-3 mb-3">
         <div className="card p-3 text-[11px] leading-relaxed" style={{ color: '#3f4944', background: '#e8f7f0' }}>
-          يظهر الطالب بعد خلص حصص باقته بعد آخر دفعة. أول ما تتسجّل دفعة (من الإدارة أو الإشراف) بيتشال من
-          القائمة عند الطرفين معًا.
+          يظهر الطالب بعد خلص حصص باقته بعد آخر دفعة، حتى لو حالته «موقوف» أو «منسحب» وعليه فلوس.
+          أول ما تتسجّل دفعة (من الإدارة أو الإشراف) بيتشال من القائمة عند الطرفين معًا.
         </div>
       </div>
 
@@ -88,7 +102,19 @@ export default async function FinanceReminderPage() {
       </div>
 
       <main className="px-3 space-y-3">
-        {dueList.map((s) => (
+        {groups.map((g) => (
+          <div key={g.key} className="space-y-3">
+            {g.title && (
+              <div className="flex items-center justify-between pt-1">
+                <p className="text-[12px] font-bold" style={{ color: g.key === 'stopped' ? '#8a5a12' : '#00513c' }}>
+                  {g.title}
+                </p>
+                <p className="text-[11px]" style={{ color: '#6f7974' }}>
+                  {g.rows.length} طالب · {g.total.toLocaleString('ar-EG')} ج.م
+                </p>
+              </div>
+            )}
+            {g.rows.map((s) => (
           <ReminderRow
             key={s.id}
             student={{
@@ -104,8 +130,11 @@ export default async function FinanceReminderPage() {
               contact_status: lastContact[s.id] || 'لم يتم الاتصال',
               wa: waLink(s.phone, DUE_MSG),
               reason: s.reason,
+              status: s.status,
             }}
           />
+            ))}
+          </div>
         ))}
         {dueList.length === 0 && (
           <p className="text-center text-[13px] py-10" style={{ color: '#6f7974' }}>

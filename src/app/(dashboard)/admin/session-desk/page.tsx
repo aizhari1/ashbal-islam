@@ -8,6 +8,7 @@ import { recordAttendance } from '@/app/actions/attendance'
 import { saveSessionTeacherEval } from '@/app/(dashboard)/admin/session-eval/actions'
 import { logTeacherAbsence } from '@/app/(dashboard)/admin/teacher-absences/actions'
 import { todayKey } from '@/lib/dues'
+import { CAMERA_STATES, cameraColor, type CameraState } from '@/lib/camera'
 
 type Student = {
   id: string
@@ -68,7 +69,7 @@ function SessionDeskInner() {
 
   const [teacherPresent, setTeacherPresent] = useState<'حضر' | 'غاب' | null>(null)
   const [todayStatus, setTodayStatus] = useState<string | null>(null)
-  const [camera, setCamera] = useState<'مفتوحة' | 'مغلقة' | 'جزئي'>('مفتوحة')
+  const [camera, setCamera] = useState<CameraState>('مفتوحة')
   const [interaction, setInteraction] = useState(4)
   const [performance, setPerformance] = useState(4)
   const [quality, setQuality] = useState(4)
@@ -328,8 +329,8 @@ function SessionDeskInner() {
           <div>
             <p className="text-[12px] font-bold mb-1.5">الكاميرا</p>
             <div className="grid grid-cols-3 gap-2">
-              {(['مفتوحة', 'جزئي', 'مغلقة'] as const).map((c) => (
-                <Chip key={c} active={camera === c} onClick={() => setCamera(c)} tone={c === 'مغلقة' ? 'red' : 'green'}>
+              {CAMERA_STATES.map((c) => (
+                <Chip key={c} active={camera === c} onClick={() => setCamera(c)} tone={c === 'مغلقة' ? 'red' : c === 'فتحت متأخر' || c === 'جزئي' ? 'amber' : 'green'}>
                   {c}
                 </Chip>
               ))}

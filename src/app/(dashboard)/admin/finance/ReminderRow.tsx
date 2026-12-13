@@ -18,6 +18,7 @@ type Student = {
   contact_status: string
   wa: string
   reason?: string
+  status?: string
 }
 
 const STATUSES = ['لم يتم الاتصال', 'تم الاتصال', 'لا يرد', 'طلب التأجيل', 'اشترك', 'أخرى']
@@ -58,9 +59,19 @@ export function ReminderRow({ student: s }: { student: Student }) {
     <div className="card p-3.5">
       <div className="flex justify-between items-start gap-2 mb-2">
         <div className="min-w-0">
-          <Link href={`/admin/students/${s.id}`} className="font-bold text-[14px] block truncate" style={{ color: '#111e1a' }}>
-            {s.name}
-          </Link>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Link href={`/admin/students/${s.id}`} className="font-bold text-[14px] truncate" style={{ color: '#111e1a' }}>
+              {s.name}
+            </Link>
+            {s.status && s.status !== 'نشط' && s.status !== 'active' && (
+              <span
+                className="text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0"
+                style={{ background: '#fff4e5', color: '#8a5a12', border: '1px solid #e8b84a' }}
+              >
+                {s.status}
+              </span>
+            )}
+          </div>
           <p className="text-[11px]" style={{ color: '#6f7974' }}>
             {s.teacher} · {s.code}
           </p>

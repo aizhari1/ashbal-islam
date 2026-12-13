@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { serviceClient } from '@/lib/supabase/service'
 import { currentMonthKey } from '@/lib/dues'
+import { CAMERA_STATES } from '@/lib/camera'
 
 async function actor() {
   const supabase = await createClient()
@@ -33,8 +34,8 @@ export async function saveSessionTeacherEval(formData: FormData) {
 
     if (!teacherId) return { error: 'اختَر المعلم' }
     if (!sessionDate) return { error: 'اختَر تاريخ الحصة' }
-    if (!['مفتوحة', 'مغلقة', 'جزئي'].includes(camera)) {
-      return { error: 'حدّد حالة الكاميرا (مفتوحة / مغلقة / جزئي)' }
+    if (!(CAMERA_STATES as readonly string[]).includes(camera)) {
+      return { error: `حدّد حالة الكاميرا (${CAMERA_STATES.join(' / ')})` }
     }
 
     let sb: any
