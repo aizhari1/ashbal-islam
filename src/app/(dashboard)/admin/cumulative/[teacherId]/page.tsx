@@ -71,7 +71,11 @@ export default async function CumulativeTeacherPage({
           <h1 className="text-[16px] font-bold">{r.name}</h1>
           <p className="text-[11px]" style={{ color: '#6f7974' }}>
             {month}
-            {r.rank != null ? ` · الترتيب ${r.rank} من ${ranked}` : ' · بدون تقييم (مش في الترتيب)'}
+            {r.rank != null
+              ? ` · الترتيب ${r.rank} من ${ranked}`
+              : r.rankBlocked === 'below_min'
+                ? ` · ${r.evaluationCount} تقييم، والحد الأدنى ${r.minEvaluations}`
+                : ' · بدون تقييم (مش في الترتيب)'}
           </p>
         </div>
       </header>
@@ -97,7 +101,9 @@ export default async function CumulativeTeacherPage({
             </p>
           ) : (
             <p className="text-[12px] font-bold" style={{ color: '#8a5a12' }}>
-              مفيش تقييمات لهذا الشهر، فمفيش درجة ولا ترتيب — البيانات تحت للعرض بس
+              {r.rankBlocked === 'below_min'
+                ? `تقييماته ${r.evaluationCount} والحد الأدنى ${r.minEvaluations}، فمفيش درجة ولا ترتيب — البيانات تحت للعرض بس`
+                : 'مفيش تقييمات لهذا الشهر، فمفيش درجة ولا ترتيب — البيانات تحت للعرض بس'}
             </p>
           )}
           {r.usedCriteria.length > 0 && (

@@ -70,7 +70,9 @@ export default async function CumulativePage({
               </p>
               <p className="text-[11px] leading-relaxed" style={{ color: '#6f7974' }}>
                 {r.composite == null
-                  ? 'بدون تقييم هذا الشهر — مش داخل الترتيب'
+                  ? r.rankBlocked === 'below_min'
+                    ? `تقييماته ${r.evaluationCount} — أقل من الحد الأدنى (${r.minEvaluations}) فمش داخل الترتيب`
+                    : 'بدون تقييم هذا الشهر — مش داخل الترتيب'
                   : `من ${r.usedCriteria.length} معايير: ${r.usedCriteria.join(' · ')}`}
               </p>
               <p className="text-[11px] leading-relaxed" style={{ color: '#6f7974' }}>

@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { monthBounds } from '@/lib/dues'
 import { CAMERA_STATES, cameraScore, emptyCameraCounts } from '@/lib/camera'
+import { loadCumulativeConfig } from '@/lib/cumulative-config'
 
 const r1 = (n: number) => Math.round(n * 10) / 10
 
@@ -74,6 +75,12 @@ export type CumRow = {
   composite: number | null
   /** المعايير اللي دخلت في الدرجة فعلاً (لو مفيش ولا تقييم يبقى فاضي) */
   usedCriteria: string[]
+  /** عدد التقييمات الحقيقية (أولياء + إشراف + إدارة) */
+  evaluationCount: number
+  /** ليه المعلم مش في الترتيب (لو مش فيه) */
+  rankBlocked: 'no_data' | 'below_min' | null
+  /** الحد الأدنى المطلوب للتقييمات وقت الحساب */
+  minEvaluations: number
   rank: number | null
   notes: string[]
   recentSessionNotes: string[]
@@ -91,6 +98,7 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
   } catch {
     sb = await createClient()
   }
+  const config = await loadCumulativeConfig(sb)
   const [{ data: teachers }, students, logs, sessions] = await Promise.all([
     sb.from('teachers').select('id, name').eq('is_active', true),
     fetchAll<any>((f, t) => sb.from('students').select('id, teacher_id, status').order('id').range(f, t)),
@@ -248,21 +256,25 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
        * قبل كده الاستقرار لوحده كان بيدي 5/5 لأي معلم من غير تقييمات، وكان يتصدّر الترتيب.
        */
       const stability = r1(5 * (1 - Math.min(100, lossRate) / 100))
+      const W = config.weights
       const parts: { key: string; w: number; v: number }[] = []
-      if (parent != null) parts.push({ key: 'أولياء الأمور', w: 0.35, v: parent })
-      if (supNorm != null) parts.push({ key: 'الإشراف', w: 0.3, v: Math.min(5, supNorm) })
-      if (admin != null) parts.push({ key: 'الإدارة', w: 0.25, v: admin })
+      if (parent != null) parts.push({ key: 'أولياء الأمور', w: W.parent, v: parent })
+      if (supNorm != null) parts.push({ key: 'الإشراف', w: W.sup, v: Math.min(5, supNorm) })
+      if (admin != null) parts.push({ key: 'الإدارة', w: W.admin, v: admin })
+      const evaluationCount = t.pN + supN + t.aN
       const hasRatings = parts.length > 0
+      const belowMin = hasRatings && evaluationCount < config.minEvaluations
+      const eligible = hasRatings && !belowMin
       let c = 0
       let w = 0
       for (const p of parts) {
         c += p.v * p.w
         w += p.w
       }
-      if (hasRatings) {
-        c += stability * 0.1
-        w += 0.1
-        parts.push({ key: 'استقرار الطلاب', w: 0.1, v: stability })
+      if (eligible) {
+        c += stability * W.stability
+        w += W.stability
+        parts.push({ key: 'استقرار الطلاب', w: W.stability, v: stability })
       }
 
       return {
@@ -289,8 +301,11 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
         withdrawn: t.withdrawn,
         paused: t.paused,
         lossRate,
-        composite: hasRatings && w ? r1(c / w) : null,
-        usedCriteria: hasRatings ? parts.map((p) => p.key) : [],
+        composite: eligible && w ? r1(c / w) : null,
+        usedCriteria: eligible ? parts.map((p) => p.key) : [],
+        evaluationCount,
+        rankBlocked: eligible ? null : belowMin ? 'below_min' : 'no_data',
+        minEvaluations: config.minEvaluations,
         rank: null,
         notes: t.notes.slice(0, 8),
         recentSessionNotes: t.sessionNotes.slice(-8).reverse(),
