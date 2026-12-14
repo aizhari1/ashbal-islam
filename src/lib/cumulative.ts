@@ -61,7 +61,10 @@ export type CumRow = {
   admin: number | null
   adminN: number
   crit: { speed: number | null; commitment: number | null; attendance: number | null }
-  sessionCrit: { performance: number | null; quality: number | null }
+  sessionCrit: { performance: number | null; quality: number | null; interaction: number | null }
+  /** تفصيل درجة الإشراف: كل معيار بقيمته ووزنه */
+  supBreakdown: { label: string; value: number; weight: number }[]
+  interaction: number | null
   cameraOpen: number
   cameraTotal: number
   cameraRate: number | null
@@ -142,6 +145,7 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
         cs: { speed: [0, 0], commitment: [0, 0], attendance: [0, 0] },
         perf: [0, 0],
         qual: [0, 0],
+        inter: [0, 0],
         camOpen: 0,
         camTotal: 0,
         camScore: 0,
@@ -200,6 +204,11 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
         t.qual[0] += Number(d.quality)
         t.qual[1]++
       }
+      // التفاعل بيتسجل كرقم 1–5 في التقييم. التقييمات القديمة اللي مفيهاش الرقم بتفضل «—».
+      if (Number(d.interaction)) {
+        t.inter[0] += Number(d.interaction)
+        t.inter[1]++
+      }
       if (d.camera) {
         t.camTotal++
         if (d.camera === 'مفتوحة') t.camOpen++
@@ -235,10 +244,34 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
     .map((t) => {
       const parent = t.pN ? r1(t.pSum / t.pN) : null
       const supN = t.sN + t.eN
-      const sup = supN ? r1((t.sPts + t.eSum) / Math.max(1, t.sN + t.eN)) : null
-      // normalize supervisor points that might be out of 4
-      let supNorm = sup
-      if (sup != null && sup > 5) supNorm = r1(sup / 2)
+      /**
+       * درجة الإشراف مش رقم واحد مخلوط: بتتحسب من أربع معايير بأوزانها من الإعداد،
+       * وأي معيار مالوش بيانات بيتشال من الحساب (الأوزان بتتعاد على الموجود بس)،
+       * عشان المعلم ما ياخدش درجة من حاجة ما اتقيمتش فيها.
+       */
+      const perf = avg(t.perf)
+      const qual = avg(t.qual)
+      const inter = avg(t.inter)
+      const camAvg = t.camScored ? t.camScore / t.camScored : null // 0–100
+      const camOutOf5 = camAvg != null ? r1(camAvg / 20) : null
+      const SW = config.supWeights
+      const supParts: { label: string; value: number; weight: number }[] = []
+      if (perf != null) supParts.push({ label: 'أداء الحصة', value: perf, weight: SW.performance })
+      if (qual != null) supParts.push({ label: 'جودة الصوت/الاتصال', value: qual, weight: SW.quality })
+      if (inter != null) supParts.push({ label: 'التفاعل مع الطالب', value: inter, weight: SW.interaction })
+      if (camOutOf5 != null) supParts.push({ label: 'فتح الكاميرا', value: camOutOf5, weight: SW.camera })
+      let supAcc = 0
+      let supWsum = 0
+      for (const p of supParts) {
+        if (p.weight > 0) {
+          supAcc += p.value * p.weight
+          supWsum += p.weight
+        }
+      }
+      let supNorm: number | null = supWsum > 0 ? r1(supAcc / supWsum) : null
+      // نقاط الإشراف القديمة (رقم واحد) بتتحسب بس لو مفيش أي معيار من الأربعة
+      if (supNorm == null && t.sN) supNorm = r1(t.sPts / t.sN)
+      if (supNorm != null) supNorm = Math.min(5, Math.max(0, supNorm))
 
       const admin = t.aN ? r1(t.aSum / t.aN) : null
       const lossRate = t.students ? Math.round(((t.withdrawn + t.paused) / t.students) * 100) : 0
@@ -291,7 +324,9 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
           commitment: avg(t.cs.commitment),
           attendance: avg(t.cs.attendance),
         },
-        sessionCrit: { performance: avg(t.perf), quality: avg(t.qual) },
+        sessionCrit: { performance: perf, quality: qual, interaction: inter },
+        supBreakdown: supParts,
+        interaction: inter,
         cameraOpen: t.camOpen,
         cameraTotal: t.camTotal,
         cameraRate,

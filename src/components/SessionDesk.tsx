@@ -4,7 +4,6 @@ import { Suspense, useEffect, useState, useTransition } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
-import { recordAttendance } from '@/app/actions/attendance'
 import { saveSessionTeacherEval } from '@/app/(dashboard)/admin/session-eval/actions'
 import { logTeacherAbsence } from '@/app/(dashboard)/admin/teacher-absences/actions'
 import { todayKey } from '@/lib/dues'
@@ -18,7 +17,6 @@ type Student = {
   teachers?: { id: string; name: string } | null
 }
 
-const STUDENT_STATUSES = ['حاضر', 'متأخر', 'غائب', 'بعذر'] as const
 const PERF_LABELS = ['ضعيف', 'مقبول', 'جيد', 'ممتاز', 'متميز']
 
 function Chip({
@@ -119,25 +117,6 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
     })()
   }, [studentId])
 
-  function markStudent(status: string) {
-    if (!student) return
-    setMsg(null)
-    start(async () => {
-      const r = await recordAttendance({
-        student_id: student.id,
-        teacher_id: student.teacher_id,
-        status,
-        notes: 'من تقييم الحلقة (إشراف)',
-      })
-      if ((r as any)?.error) {
-        setMsg({ type: 'err', text: (r as any).error })
-        return
-      }
-      setTodayStatus(status)
-      setMsg({ type: 'ok', text: `حضور الطالب: ${status}` })
-    })
-  }
-
   function markTeacher(kind: 'حضر' | 'غاب') {
     if (!student?.teacher_id) {
       setMsg({ type: 'err', text: 'لا يوجد معلم مرتبط بالطالب' })
@@ -178,14 +157,9 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
     fd.set('camera', camera)
     fd.set('performance', String(performance))
     fd.set('quality', String(quality))
-    const extra = [
-      notes.trim(),
-      `التفاعل: ${PERF_LABELS[interaction - 1] || interaction}`,
-      teacherPresent ? `المعلم: ${teacherPresent}` : '',
-      todayStatus ? `الطالب: ${todayStatus}` : '',
-    ]
-      .filter(Boolean)
-      .join(' · ')
+    fd.set('interaction', String(interaction))
+    // التقييم مش بيكتب حضور ومش بيسجّل حصة: الحصة بتتسجل من شاشة الحضور بس
+    const extra = [notes.trim(), teacherPresent ? `المعلم: ${teacherPresent}` : ''].filter(Boolean).join(' · ')
     fd.set('notes', extra)
     start(async () => {
       const r = await saveSessionTeacherEval(fd)
@@ -292,25 +266,19 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
             </span>
             <h2 className="text-[14px] font-bold">2) حضور الطالب</h2>
           </div>
-          {todayStatus && (
+          <p className="text-[12px]" style={{ color: '#3f4944' }}>
+            التقييم مش بيسجّل حصة. حضور الطالب والحصة بيتسجلوا من شاشة الحضور، والحصة بتتحسب من هناك بس.
+          </p>
+          {todayStatus ? (
             <p className="text-[12px]">
-              المسجّل الآن:{' '}
+              مسجّل النهاردة:{' '}
               <b style={{ color: todayStatus === 'غائب' ? '#ba1a1a' : '#176b52' }}>{todayStatus}</b>
             </p>
+          ) : (
+            <p className="text-[12px]" style={{ color: '#6f7974' }}>
+              مفيش حضور مسجّل النهاردة لسه.
+            </p>
           )}
-          <div className="grid grid-cols-2 gap-2">
-            {STUDENT_STATUSES.map((st) => (
-              <Chip
-                key={st}
-                active={todayStatus === st}
-                onClick={() => markStudent(st)}
-                tone={st === 'غائب' ? 'red' : st === 'بعذر' || st === 'متأخر' ? 'amber' : 'green'}
-                disabled={pending}
-              >
-                {st}
-              </Chip>
-            ))}
-          </div>
         </section>
 
         <form onSubmit={saveAll} className="card p-4 space-y-3">
@@ -388,7 +356,7 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
             {pending ? 'جاري الحفظ...' : 'حفظ تقييم الحلقة'}
           </button>
           <p className="text-[10px] text-center" style={{ color: '#6f7974' }}>
-            التقييم بيتسجّل ويظهر للإدارة · ويؤثر على تقييم المعلم
+            التقييم بيتسجّل ويظهر للإدارة والمعلم · ومش بيسجّل حصة
           </p>
         </form>
 

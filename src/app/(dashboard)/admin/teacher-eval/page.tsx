@@ -1,7 +1,8 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { requireAdmin } from '@/lib/courses'
-import { serviceClient } from '@/lib/supabase/service'
+import { createClient } from '@/lib/supabase/server'
+import { loadSessionRatings } from '@/lib/teacher-ratings'
 import EvalClient from './EvalClient'
 
 export const dynamic = 'force-dynamic'
@@ -9,8 +10,8 @@ export const dynamic = 'force-dynamic'
 export default async function AdminEvalPage() {
   const auth = await requireAdmin()
   if (!auth.ok) redirect('/login')
-  const sb = serviceClient()
-  const [{ data: teachers }, { data: sups }, { data: logs }, { data: parentLogs }] = await Promise.all([
+  const sb = await createClient()
+  const [{ data: teachers }, { data: sups }, { data: logs }, { data: parentLogs }, sessions] = await Promise.all([
     sb.from('teachers').select('id, name').eq('is_active', true).order('name'),
     sb.from('profiles').select('id, full_name').eq('role', 'supervisor').order('full_name'),
     sb
@@ -25,6 +26,8 @@ export default async function AdminEvalPage() {
       .eq('action', 'parent_evaluation')
       .order('created_at', { ascending: false })
       .limit(50),
+    // تقييمات الحصص بتظهر هنا كمان — نفس اللي في شاشة التقييمات ونفس اللي المعلم يشوفه
+    loadSessionRatings(sb, { limit: 20 }),
   ])
 
   const history = (logs || []).map((l: any) => ({
@@ -67,6 +70,7 @@ export default async function AdminEvalPage() {
         supervisors={(sups || []).map((p: any) => ({ id: p.id, name: p.full_name }))}
         history={history}
         parentEvals={parentEvals}
+        sessions={sessions}
       />
     </div>
   )

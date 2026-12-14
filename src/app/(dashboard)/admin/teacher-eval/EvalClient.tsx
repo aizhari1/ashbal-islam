@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react'
 import { saveAdminEval } from '@/app/actions/admin-eval'
+import type { SessionRating } from '@/lib/teacher-ratings'
 
 type Person = { id: string; name: string }
 type Hist = {
@@ -33,11 +34,13 @@ export default function EvalClient({
   supervisors,
   history,
   parentEvals,
+  sessions,
 }: {
   teachers: Person[]
   supervisors: Person[]
   history: Hist[]
   parentEvals: ParentEv[]
+  sessions: SessionRating[]
 }) {
   const [tab, setTab] = useState<'send' | 'inbox'>('send')
   const [kind, setKind] = useState<'teacher' | 'supervisor'>('teacher')
@@ -163,6 +166,44 @@ export default function EvalClient({
             <button type="button" onClick={submit} disabled={pending} className="btn-primary w-full py-3">
               {pending ? 'جاري الحفظ...' : 'حفظ التقييم'}
             </button>
+          </div>
+
+          <h2 className="text-[14px] font-bold pt-1">آخر تقييمات الحصص</h2>
+          <p className="text-[11px]" style={{ color: '#6f7974' }}>
+            اللي بيسجّله الإشراف من «تقييم حصة» — نفس التقييم اللي المعلم بيشوفه
+          </p>
+          <div className="space-y-2">
+            {sessions.length === 0 && (
+              <p className="text-[12px] text-center py-4" style={{ color: '#6f7974' }}>
+                مفيش تقييمات حصص بعد
+              </p>
+            )}
+            {sessions.map((r) => (
+              <div key={r.id} className="card p-3 text-[13px]">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-bold truncate">{r.teacherName}</p>
+                    <p className="text-[11px]" style={{ color: '#6f7974' }}>
+                      {r.studentName ? `${r.studentName} · ` : ''}
+                      {r.sessionDate || r.createdAt.slice(0, 10)}
+                      {r.evaluatorName ? ` · ${r.evaluatorName}` : ''}
+                    </p>
+                  </div>
+                  <span className="text-[11px] font-bold shrink-0" style={{ color: '#755b1b' }}>
+                    {r.camera || '—'}
+                  </span>
+                </div>
+                <p className="text-[11px] mt-1" style={{ color: '#6f7974' }}>
+                  أداء {r.performance ?? '—'} · جودة {r.quality ?? '—'} · تفاعل {r.interaction ?? '—'} · درجة{' '}
+                  {r.score ?? '—'}
+                </p>
+                {r.notes && (
+                  <p className="text-[12px] mt-1" style={{ color: '#3f4944' }}>
+                    {r.notes}
+                  </p>
+                )}
+              </div>
+            ))}
           </div>
 
           <h2 className="text-[14px] font-bold pt-1">آخر تقييمات الإدارة</h2>

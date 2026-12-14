@@ -30,6 +30,8 @@ export async function saveSessionTeacherEval(formData: FormData) {
     const camera = String(formData.get('camera') || '').trim()
     const performance = Math.min(5, Math.max(1, Math.round(Number(formData.get('performance') || 3))))
     const quality = Math.min(5, Math.max(1, Math.round(Number(formData.get('quality') || 3))))
+    const interactionRaw = String(formData.get('interaction') || '').trim()
+    const interaction = interactionRaw ? Math.min(5, Math.max(1, Math.round(Number(interactionRaw)))) : null
     const notes = String(formData.get('notes') || '').trim() || null
 
     if (!teacherId) return { error: 'اختَر المعلم' }
@@ -71,6 +73,8 @@ export async function saveSessionTeacherEval(formData: FormData) {
         camera,
         performance,
         quality,
+        // التفاعل بيتخزن رقم عشان يدخل في درجة الإشراف، مش نص في الملاحظات
+        interaction,
         score: avg,
         notes,
         evaluator_role: a.role,
@@ -86,7 +90,9 @@ export async function saveSessionTeacherEval(formData: FormData) {
     revalidatePath('/supervisor')
     return {
       success: true,
-      message: `تم تقييم حصة ${teacher.name} · كاميرا ${camera} · أداء ${performance} · جودة ${quality}`,
+      message: `تم تقييم حصة ${teacher.name} · كاميرا ${camera} · أداء ${performance} · جودة ${quality}${
+        interaction ? ` · تفاعل ${interaction}` : ''
+      }`,
     }
   } catch (e: any) {
     return { error: e?.message || 'خطأ غير متوقع' }

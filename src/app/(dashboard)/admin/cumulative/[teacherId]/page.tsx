@@ -32,7 +32,7 @@ export default async function CumulativeTeacherPage({
     {
       label: 'تقييم الإشراف (حصص)',
       value: r.sup != null ? `${r.sup}/5` : '—',
-      hint: `${r.supN} تقييم · أداء ${r.sessionCrit.performance ?? '—'} · جودة ${r.sessionCrit.quality ?? '—'}`,
+      hint: `${r.supN} تقييم · أداء ${r.sessionCrit.performance ?? '—'} · جودة ${r.sessionCrit.quality ?? '—'} · تفاعل ${r.sessionCrit.interaction ?? '—'}`,
     },
     {
       label: 'فتح الكاميرا',
@@ -96,7 +96,7 @@ export default async function CumulativeTeacherPage({
           )}
           {r.rank != null ? (
             <p className="text-[13px] font-bold" style={{ color: '#755b1b' }}>
-              الترتيب {r.rank} / {ranked}
+              الترتيب {r.rank} من {ranked}
               {r.rank === 1 ? ' · المرشح المثالي هذا الشهر' : ''}
             </p>
           ) : (
@@ -130,6 +130,23 @@ export default async function CumulativeTeacherPage({
             </div>
           ))}
         </div>
+
+        {r.supBreakdown.length > 0 && (
+          <div className="card p-3">
+            <p className="text-[13px] font-bold mb-1">درجة الإشراف من إيه؟</p>
+            <p className="text-[11px] mb-2" style={{ color: '#6f7974' }}>
+              كل معيار بقيمته ووزنه · اللي مالوش تقييم بيتشال من الحساب مش بيتحسب صفر
+            </p>
+            {r.supBreakdown.map((b) => (
+              <div key={b.label} className="flex justify-between text-[12px] py-0.5">
+                <span style={{ color: '#3f4944' }}>
+                  {b.label} <span style={{ color: '#8b968f' }}>({Math.round(b.weight * 100)}%)</span>
+                </span>
+                <b style={{ color: '#176b52' }}>{b.value}/5</b>
+              </div>
+            ))}
+          </div>
+        )}
 
         {(r.notes.length > 0 || r.recentSessionNotes.length > 0) && (
           <div className="card p-3">
