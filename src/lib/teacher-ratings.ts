@@ -25,6 +25,8 @@ export type SessionRating = {
   interaction: number | null
   score: number | null
   notes: string | null
+  /** معايير إضافية مكتوبة في ملاحظة التقييم (زي الحفظ والتجويد) — بتتعرض زي ما هي عشان الدرجة تبقى مفهومة */
+  extraCriteria: { label: string; value: number }[]
   evaluatorName: string | null
   evaluatorRole: string | null
 }
@@ -67,6 +69,22 @@ function txt(v: unknown): string | null {
   return s ? s : null
 }
 
+/** بيقرأ المعايير الإضافية من نص الملاحظة (مثال: «الحفظ 1/5 · التجويد 1/5»). التفاعل ليه خانه لوحده. */
+export function parseExtraCriteria(notes: string | null | undefined): { label: string; value: number }[] {
+  const t = String(notes || '')
+  const out: { label: string; value: number }[] = []
+  const re = /([\u0621-\u064A][\u0621-\u064A\s]{0,20}?)\s*:?\s*(\d)\s*\/\s*5/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(t))) {
+    const label = m[1].trim()
+    const value = Number(m[2])
+    if (!label || label.includes('التفاعل')) continue
+    if (out.some((o) => o.label === label)) continue
+    out.push({ label, value })
+  }
+  return out
+}
+
 export function mapSessionRating(row: any): SessionRating {
   const d = (row?.details || {}) as any
   return {
@@ -82,9 +100,18 @@ export function mapSessionRating(row: any): SessionRating {
     interaction: num(d.interaction),
     score: num(d.score),
     notes: txt(d.notes),
+    extraCriteria: parseExtraCriteria(d.notes),
     evaluatorName: txt(d.evaluator_name),
     evaluatorRole: txt(d.evaluator_role),
   }
+}
+
+/** عدد تقييمات الحصص الكلي — عشان الرقم المعروض ما يبقاش حد قائمة */
+export async function countSessionRatings(sb: SupabaseClient, teacherId?: string | null): Promise<number> {
+  let q = sb.from('activity_log').select('id', { count: 'exact', head: true }).eq('action', 'session_teacher_eval')
+  if (teacherId) q = q.eq('entity_id', teacherId)
+  const { count } = await q
+  return count ?? 0
 }
 
 /** تقييمات الحصص — لكل المعلمين، أو لمعلم واحد */

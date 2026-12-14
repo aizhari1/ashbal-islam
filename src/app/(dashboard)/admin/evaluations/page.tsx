@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { loadSessionRatings } from '@/lib/teacher-ratings'
+import { countSessionRatings, loadSessionRatings } from '@/lib/teacher-ratings'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,8 +22,9 @@ export default async function EvaluationsPage() {
   const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
   if (!['admin', 'supervisor'].includes(String(profile?.role || ''))) redirect('/login')
 
-  const [sessionRatings, parentEvalsRes, adminEvalsRes] = await Promise.all([
+  const [sessionRatings, sessionTotal, parentEvalsRes, adminEvalsRes] = await Promise.all([
     loadSessionRatings(supabase, { limit: 40 }),
+    countSessionRatings(supabase),
     supabase
       .from('activity_log')
       .select('*')
@@ -66,9 +67,12 @@ export default async function EvaluationsPage() {
         </div>
 
         <section>
-          <h2 className="text-[14px] font-bold mb-2">تقييمات الحصص ({sessionRatings.length})</h2>
+          <h2 className="text-[14px] font-bold mb-2">تقييمات الحصص ({sessionTotal})</h2>
           <p className="text-[11px] mb-2" style={{ color: '#6f7974' }}>
             كل تقييم سجّله الإشراف أو الإدارة لحصة معلم — الكاميرا والأداء والجودة والتفاعل
+            {sessionTotal > sessionRatings.length
+              ? ` · بترتيب الأحدث، وبيظهر ${sessionRatings.length} من ${sessionTotal}`
+              : ''}
           </p>
           <div className="space-y-2">
             {sessionRatings.map((r) => (
@@ -108,6 +112,11 @@ export default async function EvaluationsPage() {
                     </div>
                   ))}
                 </div>
+                {r.extraCriteria.length > 0 && (
+                  <p className="text-[11px] mt-2" style={{ color: '#755b1b' }}>
+                    ومعاها في التقييم: {r.extraCriteria.map((c) => `${c.label} ${c.value}/5`).join(' · ')}
+                  </p>
+                )}
                 {r.notes && (
                   <p className="text-[12px] mt-2" style={{ color: '#3f4944' }}>
                     {r.notes}

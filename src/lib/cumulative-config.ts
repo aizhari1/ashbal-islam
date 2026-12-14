@@ -47,7 +47,8 @@ export type CumulativeConfig = {
 export const DEFAULT_CUMULATIVE_CONFIG: CumulativeConfig = {
   weights: { parent: 0.35, sup: 0.3, admin: 0.25, stability: 0.1 },
   supWeights: { performance: 0.4, quality: 0.3, interaction: 0.2, camera: 0.1 },
-  minEvaluations: 0,
+  // تقييم واحد مش كفاية يدخل الترتيب — الحد الأدنى 2 وبيتغير من الإعداد
+  minEvaluations: 2,
 }
 
 export const CUMULATIVE_CONFIG_KEY = 'cumulative_config'
