@@ -57,7 +57,7 @@ function RatingCard({ r }: { r: SessionRating }) {
         <div className="min-w-0">
           <p className="font-bold truncate">{r.studentName || 'بدون طالب محدد'}</p>
           <p className="text-[11px]" style={{ color: '#6f7974' }}>
-            حصة {r.sessionDate || r.createdAt.slice(0, 10)}
+            حصة {fmtDate(r.sessionDate || r.createdAt, { day: 'numeric', month: 'long', year: 'numeric' })}
             {r.evaluatorName ? ` · ${r.evaluatorRole === 'admin' ? 'إدارة' : 'إشراف'}: ${r.evaluatorName}` : ''}
           </p>
         </div>
@@ -186,12 +186,17 @@ export default async function TeacherRatingsPage() {
               </p>
             </div>
             <div className="card p-3 text-center">
-              <p className="text-[22px] font-bold" style={{ color: '#176b52' }}>
-                {avgInter == null ? '—' : `${avgInter}/5`}
+              <p className="text-[16px] font-bold" style={{ color: '#176b52' }}>
+                {avgInter == null ? 'مش مسجّل' : `${avgInter}/5`}
               </p>
               <p className="text-[11px]" style={{ color: '#6f7974' }}>
                 متوسط التفاعل
               </p>
+              {avgInter == null && (
+                <p className="text-[9px] mt-0.5" style={{ color: '#8b968f' }}>
+                  التقييمات القديمة مسجّلتش تفاعل
+                </p>
+              )}
             </div>
           </div>
           <p className="text-[11px] mt-2 text-center" style={{ color: '#6f7974' }}>
