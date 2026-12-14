@@ -62,7 +62,7 @@ export function formatTenureAr(isoDate: string | null | undefined): string {
   if (months > 0) parts.push(months === 1 ? 'شهر' : months === 2 ? 'شهرين' : `${months} أشهر`)
   if (days > 0 && years === 0) parts.push(days === 1 ? 'يوم' : days === 2 ? 'يومين' : `${days} أيام`)
 
-  return parts.length ? parts.join(' و') : 'اليوم'
+  return parts.length ? parts.join(' و ') : 'اليوم'
 }
 
 export function tenureLabel(student: {

@@ -65,7 +65,8 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [pending, start] = useTransition()
 
-  const [teacherPresent, setTeacherPresent] = useState<'حضر' | 'غاب' | null>(null)
+  const [teacherPresent, setTeacherPresent] = useState<'حضر' | 'متأخر' | 'غاب' | null>(null)
+  const [studentState, setStudentState] = useState<'حضر' | 'أجّل' | 'متأخر' | null>(null)
   const [todayStatus, setTodayStatus] = useState<string | null>(null)
   const [camera, setCamera] = useState<CameraState>('مفتوحة')
   const [interaction, setInteraction] = useState(4)
@@ -73,6 +74,13 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
   const [quality, setQuality] = useState(4)
   const [notes, setNotes] = useState('')
   const [sessionDate, setSessionDate] = useState(todayKey())
+  // عمل الطالب — أربع خانات 1–5. من غير اختيار = null (التقييم القديم من غيرها)
+  const [work, setWork] = useState<{ memorization: number | null; tajweed: number | null; revision: number | null; homework: number | null }>({
+    memorization: null,
+    tajweed: null,
+    revision: null,
+    homework: null,
+  })
 
   useEffect(() => {
     if (!studentId) {
@@ -105,6 +113,15 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
       ])
       setStudent((s as any) || null)
       setTodayStatus(att?.status || null)
+      const stateMap: Record<string, 'حضر' | 'أجّل' | 'متأخر'> = {
+        حاضر: 'حضر',
+        حضر: 'حضر',
+        مؤجل: 'أجّل',
+        'أجّل': 'أجّل',
+        متأخر: 'متأخر',
+      }
+      const recorded = stateMap[att?.status || '']
+      if (recorded) setStudentState(recorded)
       const tid = (s as any)?.teacher_id
       if (tid && abs) {
         const hit = abs.some((row: any) => {
@@ -117,7 +134,7 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
     })()
   }, [studentId])
 
-  function markTeacher(kind: 'حضر' | 'غاب') {
+  function markTeacher(kind: 'حضر' | 'متأخر' | 'غاب') {
     if (!student?.teacher_id) {
       setMsg({ type: 'err', text: 'لا يوجد معلم مرتبط بالطالب' })
       return
@@ -126,6 +143,11 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
     if (kind === 'حضر') {
       setTeacherPresent('حضر')
       setMsg({ type: 'ok', text: 'تم تسجيل حضور المعلم' })
+      return
+    }
+    if (kind === 'متأخر') {
+      setTeacherPresent('متأخر')
+      setMsg({ type: 'ok', text: 'المعلم متأخر' })
       return
     }
     start(async () => {
@@ -158,8 +180,15 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
     fd.set('performance', String(performance))
     fd.set('quality', String(quality))
     fd.set('interaction', String(interaction))
+    for (const [k, v] of Object.entries(work)) {
+      if (v != null) fd.set(k, String(v))
+    }
     // التقييم مش بيكتب حضور ومش بيسجّل حصة: الحصة بتتسجل من شاشة الحضور بس
-    const extra = [notes.trim(), teacherPresent ? `المعلم: ${teacherPresent}` : ''].filter(Boolean).join(' · ')
+    const extra = [
+      notes.trim(),
+      teacherPresent ? `المعلم: ${teacherPresent}` : '',
+      studentState ? `الطالب: ${studentState}` : '',
+    ].filter(Boolean).join(' · ')
     fd.set('notes', extra)
     start(async () => {
       const r = await saveSessionTeacherEval(fd)
@@ -249,9 +278,12 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
           <p className="text-[11px]" style={{ color: '#6f7974' }}>
             {teacherName}
           </p>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <Chip active={teacherPresent === 'حضر'} onClick={() => markTeacher('حضر')} disabled={pending}>
               حضر ✓
+            </Chip>
+            <Chip active={teacherPresent === 'متأخر'} onClick={() => markTeacher('متأخر')} tone="amber" disabled={pending}>
+              متأخر
             </Chip>
             <Chip active={teacherPresent === 'غاب'} onClick={() => markTeacher('غاب')} tone="red" disabled={pending}>
               غاب ✕
@@ -266,9 +298,19 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
             </span>
             <h2 className="text-[14px] font-bold">2) حضور الطالب</h2>
           </div>
-          <p className="text-[12px]" style={{ color: '#3f4944' }}>
-            التقييم مش بيسجّل حصة. حضور الطالب والحصة بيتسجلوا من شاشة الحضور، والحصة بتتحسب من هناك بس.
-          </p>
+          <div className="grid grid-cols-3 gap-2">
+            {(['حضر', 'أجّل', 'متأخر'] as const).map((st) => (
+              <Chip
+                key={st}
+                active={studentState === st}
+                onClick={() => setStudentState(studentState === st ? null : st)}
+                tone={st === 'متأخر' ? 'amber' : 'green'}
+                disabled={pending}
+              >
+                {st}
+              </Chip>
+            ))}
+          </div>
           {todayStatus ? (
             <p className="text-[12px]">
               مسجّل النهاردة:{' '}
@@ -286,23 +328,17 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
             <span className="material-symbols-outlined" style={{ color: '#176b52' }}>
               rate_review
             </span>
-            <h2 className="text-[14px] font-bold">3) تقييم أداء الحلقة</h2>
+            <h2 className="text-[14px] font-bold">3) تقييم الحلقة</h2>
           </div>
 
           <div>
             <label className="text-[11px] font-bold block mb-1">تاريخ الحصة</label>
-            <input
-              type="date"
-              value={sessionDate}
-              onChange={(e) => setSessionDate(e.target.value)}
-              className="input w-full"
-              required
-            />
+            <DatePicker value={sessionDate} onChange={setSessionDate} />
           </div>
 
           <div>
             <p className="text-[12px] font-bold mb-1.5">الكاميرا</p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {CAMERA_STATES.map((c) => (
                 <Chip key={c} active={camera === c} onClick={() => setCamera(c)} tone={c === 'مغلقة' ? 'red' : c === 'فتحت متأخر' || c === 'جزئي' ? 'amber' : 'green'}>
                   {c}
@@ -344,6 +380,41 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
             </div>
           </div>
 
+          <div className="pt-3 mt-1" style={{ borderTop: '1px solid #e3efe8' }}>
+            <div className="flex items-center gap-2 mb-1">
+              <span className="material-symbols-outlined text-[18px]" style={{ color: '#176b52' }}>
+                assignment_ind
+              </span>
+              <h3 className="text-[14px] font-bold">عمل الطالب</h3>
+            </div>
+            <p className="text-[11px] mb-2" style={{ color: '#6f7974' }}>
+              الأربعة دول بيدخلوا في درجة الحصة مع الأداء والجودة
+            </p>
+            {(
+              [
+                { key: 'memorization' as const, label: 'الحفظ' },
+                { key: 'tajweed' as const, label: 'التجويد' },
+                { key: 'revision' as const, label: 'المراجعة' },
+                { key: 'homework' as const, label: 'الواجب' },
+              ]
+            ).map((row) => (
+              <div key={row.key} className="mb-2">
+                <p className="text-[12px] font-bold mb-1.5">{row.label}</p>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <Chip
+                      key={n}
+                      active={work[row.key] === n}
+                      onClick={() => setWork((w) => ({ ...w, [row.key]: w[row.key] === n ? null : n }))}
+                    >
+                      {n}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
@@ -353,10 +424,10 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
           />
 
           <button type="submit" disabled={pending || !student.teacher_id} className="btn-primary w-full py-3.5 text-[14px]">
-            {pending ? 'جاري الحفظ...' : 'حفظ تقييم الحلقة'}
+            {pending ? 'جاري الإرسال...' : 'إرسال التقييم'}
           </button>
           <p className="text-[10px] text-center" style={{ color: '#6f7974' }}>
-            التقييم بيتسجّل ويظهر للإدارة والمعلم · ومش بيسجّل حصة
+            الإرسال بيسجّل حالة المعلم وحالة الطالب والتقييم مع بعض · مش بيسجّل حصة
           </p>
         </form>
 
@@ -369,6 +440,38 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
         </Link>
       </main>
     </>
+  )
+}
+
+const AR_MONTHS = [
+  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+]
+
+function DatePicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [y, m, d] = (value || todayKey()).split('-')
+  const year = Number(y) || new Date().getFullYear()
+  const years = [year, year - 1, year - 2]
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const set = (ny: string, nm: string, nd: string) => onChange(`${ny}-${nm}-${nd}`)
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      <select className="input" value={d} onChange={(e) => set(y, m, e.target.value)}>
+        {Array.from({ length: 31 }, (_, i) => pad(i + 1)).map((v) => (
+          <option key={v} value={v}>{Number(v)}</option>
+        ))}
+      </select>
+      <select className="input" value={m} onChange={(e) => set(y, e.target.value, d)}>
+        {AR_MONTHS.map((name, i) => (
+          <option key={name} value={pad(i + 1)}>{name}</option>
+        ))}
+      </select>
+      <select className="input" value={y} onChange={(e) => set(y, e.target.value, d)}>
+        {years.map((n) => (
+          <option key={n} value={String(n)}>{n}</option>
+        ))}
+      </select>
+    </div>
   )
 }
 

@@ -74,10 +74,16 @@ function RatingCard({ r }: { r: SessionRating }) {
         <Crit label="تفاعل" value={r.interaction} />
         <Crit label="الدرجة" value={r.score} />
       </div>
-      {scoreMismatch && (
+      {r.hasWork ? (
         <p className="text-[10px] mt-1" style={{ color: '#8b968f' }}>
-          الدرجة المسجّلة هنا من تقييم أقدم كان بيحسب معايير زيادة، مش متوسط الأداء والجودة
+          الدرجة = نصف حصة ونصف عمل الطالب
         </p>
+      ) : (
+        scoreMismatch && (
+          <p className="text-[10px] mt-1" style={{ color: '#8b968f' }}>
+            الدرجة المسجّلة هنا من تقييم أقدم كان بيحسب معايير زيادة، مش متوسط الأداء والجودة
+          </p>
+        )
       )}
       {r.extraCriteria.length > 0 && (
         <p className="text-[11px] mt-2" style={{ color: '#755b1b' }}>
@@ -109,7 +115,7 @@ export default async function TeacherRatingsPage() {
         <Link href="/teacher" className="text-[13px]" style={{ color: '#176b52' }}>
           ← رجوع
         </Link>
-        <h1 className="text-[18px] font-bold mt-2">تقييماتي</h1>
+        <h1 className="text-[18px] font-bold mt-2">تقييمي</h1>
         <p className="card p-4 text-[13px] mt-3" style={{ color: '#6f7974' }}>
           مفيش ملف معلم مرتبط بحسابك، فمفيش تقييمات تتعرض. تواصل مع الإدارة.
         </p>
@@ -141,7 +147,7 @@ export default async function TeacherRatingsPage() {
       <Link href="/teacher" className="text-[13px]" style={{ color: '#176b52' }}>
         ← رجوع
       </Link>
-      <h1 className="text-[18px] font-bold mt-2">تقييماتي</h1>
+      <h1 className="text-[18px] font-bold mt-2">تقييمي</h1>
       <p className="text-[12px] mt-1" style={{ color: '#6f7974' }}>
         كل تقييم اتسجل عليك — من الإشراف والإدارة وأولياء الأمور
       </p>
@@ -195,7 +201,7 @@ export default async function TeacherRatingsPage() {
 
           <h2 className="text-[14px] font-bold mt-5 mb-1">تقييمات الحصص</h2>
           <p className="text-[11px] mb-2" style={{ color: '#6f7974' }}>
-            الدرجة = متوسط الأداء والجودة
+            كل تقييم سجّله الإشراف أو الإدارة لحصة معلم — الكاميرا والأداء والجودة والتفاعل
           </p>
           <div className="space-y-2">
             {sessions.map((r) => (
