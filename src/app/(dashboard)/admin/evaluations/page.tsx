@@ -128,9 +128,9 @@ export default async function EvaluationsPage() {
                     ومعاها في التقييم: {r.extraCriteria.map((c) => `${c.label} ${c.value}/5`).join(' · ')}
                   </p>
                 )}
-                {r.notes && (
+                {r.noteText && (
                   <p className="text-[12px] mt-2" style={{ color: '#3f4944' }}>
-                    {r.notes}
+                    {r.noteText}
                   </p>
                 )}
               </div>

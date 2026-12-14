@@ -24,9 +24,14 @@ export type SessionRating = {
   quality: number | null
   interaction: number | null
   score: number | null
+  /** الملاحظة الأصلية زي ما اتخزنت */
   notes: string | null
-  /** معايير إضافية مكتوبة في ملاحظة التقييم (زي الحفظ والتجويد) — بتتعرض زي ما هي عشان الدرجة تبقى مفهومة */
+  /** اللي فضل من الملاحظة بعد ما اتشال منها كل حاجة ليها خانه — جملة قصيرة */
+  noteText: string | null
+  /** معايير إضافية كانت مكتوبة في نص الملاحظة (الحفظ/التجويد/المراجعة/الواجب) */
   extraCriteria: { label: string; value: number }[]
+  /** حضور المعلم/الطالب اللي كان متسجل في نص الملاحظة */
+  presence: { teacher: string | null; student: string | null }
   evaluatorName: string | null
   evaluatorRole: string | null
 }
@@ -69,24 +74,62 @@ function txt(v: unknown): string | null {
   return s ? s : null
 }
 
-/** بيقرأ المعايير الإضافية من نص الملاحظة (مثال: «الحفظ 1/5 · التجويد 1/5»). التفاعل ليه خانه لوحده. */
-export function parseExtraCriteria(notes: string | null | undefined): { label: string; value: number }[] {
-  const t = String(notes || '')
-  const out: { label: string; value: number }[] = []
-  const re = /([\u0621-\u064A][\u0621-\u064A\s]{0,20}?)\s*:?\s*(\d)\s*\/\s*5/g
-  let m: RegExpExecArray | null
-  while ((m = re.exec(t))) {
-    const label = m[1].trim()
-    const value = Number(m[2])
-    if (!label || label.includes('التفاعل')) continue
-    if (out.some((o) => o.label === label)) continue
-    out.push({ label, value })
+/**
+ * بيفصل نص الملاحظة القديم لخانات.
+ * النسخة اللي في الإنتاج كانت بتحط التفاعل والمعايير الزيادة جوه نص الملاحظة،
+ * فبنسيبها في الخانة بتاعتها ونشيلها من النص، عشان ما تظهرش مرتين بإجابتين مختلفتين.
+ * اللي مالوش خانة (زي ملاحظة المشرف) بيفضل جملة قصيرة.
+ */
+export function parseNote(notes: string | null | undefined): {
+  interaction: number | null
+  extraCriteria: { label: string; value: number }[]
+  presence: { teacher: string | null; student: string | null }
+  rest: string | null
+} {
+  const raw = String(notes || '').trim()
+  const parts = raw.split(/\s*·\s*/).map((x) => x.trim()).filter(Boolean)
+  let interaction: number | null = null
+  const extraCriteria: { label: string; value: number }[] = []
+  let teacher: string | null = null
+  let student: string | null = null
+  const free: string[] = []
+
+  for (const seg of parts) {
+    const scored = seg.match(/^(.{2,24}?)\s*:?\s*(\d)\s*\/\s*5$/)
+    if (scored) {
+      const label = scored[1].trim()
+      const value = Number(scored[2])
+      if (/التفاعل/.test(label)) {
+        if (interaction == null) interaction = value
+      } else if (!extraCriteria.some((e) => e.label === label)) {
+        extraCriteria.push({ label, value })
+      }
+      continue
+    }
+    const t = seg.match(/^(?:حضور\s+)?المعلم\s*:\s*(.+)$/)
+    if (t) {
+      teacher = t[1].trim()
+      continue
+    }
+    const st = seg.match(/^(?:حضور\s+)?الطالب\s*:\s*(.+)$/)
+    if (st) {
+      student = st[1].trim()
+      continue
+    }
+    free.push(seg)
   }
-  return out
+
+  const presenceSentence = [teacher ? `المعلم ${teacher}` : '', student ? `الطالب ${student}` : '']
+    .filter(Boolean)
+    .join('، و')
+  const rest = [free.join(' · '), presenceSentence].filter(Boolean).join(' · ')
+
+  return { interaction, extraCriteria, presence: { teacher, student }, rest: rest || null }
 }
 
 export function mapSessionRating(row: any): SessionRating {
   const d = (row?.details || {}) as any
+  const parsed = parseNote(d.notes)
   return {
     id: String(row?.id || ''),
     createdAt: String(row?.created_at || ''),
@@ -97,10 +140,13 @@ export function mapSessionRating(row: any): SessionRating {
     camera: txt(d.camera),
     performance: num(d.performance),
     quality: num(d.quality),
-    interaction: num(d.interaction),
+    // لو التقييم مخزّن التفاعل كرقم نستخدمه، وإلا نقراه من نص الملاحظة القديم
+    interaction: num(d.interaction) ?? parsed.interaction,
     score: num(d.score),
     notes: txt(d.notes),
-    extraCriteria: parseExtraCriteria(d.notes),
+    noteText: parsed.rest,
+    extraCriteria: parsed.extraCriteria,
+    presence: parsed.presence,
     evaluatorName: txt(d.evaluator_name),
     evaluatorRole: txt(d.evaluator_role),
   }

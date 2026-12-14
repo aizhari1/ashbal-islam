@@ -84,9 +84,9 @@ function RatingCard({ r }: { r: SessionRating }) {
           ومعاها في التقييم: {r.extraCriteria.map((c) => `${c.label} ${c.value}/5`).join(' · ')}
         </p>
       )}
-      {r.notes && (
+      {r.noteText && (
         <p className="text-[12px] mt-1" style={{ color: '#3f4944' }}>
-          {r.notes}
+          {r.noteText}
         </p>
       )}
     </div>
