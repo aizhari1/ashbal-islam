@@ -44,6 +44,13 @@ function Crit({ label, value }: { label: string; value: number | null }) {  retu
 }
 
 function RatingCard({ r }: { r: SessionRating }) {
+  // الدرجة اللي بنسجّلها = متوسط الأداء والجودة. التقييمات القديمة (من نسخة تانية)
+  // اتخزنت فيها معايير زيادة، فبنقول كده بس في الحالة اللي الأرقام مش متطابقة.
+  const perfQual =
+    r.performance != null && r.quality != null
+      ? Math.round(((r.performance + r.quality) / 2) * 10) / 10
+      : null
+  const scoreMismatch = r.score != null && perfQual != null && Math.abs(r.score - perfQual) > 0.1
   return (
     <div className="card p-3 text-[13px]">
       <div className="flex items-start justify-between gap-2">
@@ -67,6 +74,11 @@ function RatingCard({ r }: { r: SessionRating }) {
         <Crit label="تفاعل" value={r.interaction} />
         <Crit label="الدرجة" value={r.score} />
       </div>
+      {scoreMismatch && (
+        <p className="text-[10px] mt-1" style={{ color: '#8b968f' }}>
+          الدرجة المسجّلة هنا من تقييم أقدم كان بيحسب معايير زيادة، مش متوسط الأداء والجودة
+        </p>
+      )}
       {r.extraCriteria.length > 0 && (
         <p className="text-[11px] mt-2" style={{ color: '#755b1b' }}>
           ومعاها في التقييم: {r.extraCriteria.map((c) => `${c.label} ${c.value}/5`).join(' · ')}
@@ -183,7 +195,7 @@ export default async function TeacherRatingsPage() {
 
           <h2 className="text-[14px] font-bold mt-5 mb-1">تقييمات الحصص</h2>
           <p className="text-[11px] mb-2" style={{ color: '#6f7974' }}>
-            الدرجة = متوسط كل معايير التقييم وقت الحفظ
+            الدرجة = متوسط الأداء والجودة
           </p>
           <div className="space-y-2">
             {sessions.map((r) => (
