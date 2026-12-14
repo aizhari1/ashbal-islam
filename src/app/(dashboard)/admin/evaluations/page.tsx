@@ -74,6 +74,9 @@ export default async function EvaluationsPage() {
               ? ` · بترتيب الأحدث، وبيظهر ${sessionRatings.length} من ${sessionTotal}`
               : ''}
           </p>
+          <p className="text-[11px] mb-2" style={{ color: '#6f7974' }}>
+            الدرجة = متوسط كل معايير التقييم وقت الحفظ
+          </p>
           <div className="space-y-2">
             {sessionRatings.map((r) => (
               <div key={r.id} className="card p-3.5 text-[13px]">

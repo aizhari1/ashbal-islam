@@ -72,9 +72,6 @@ function RatingCard({ r }: { r: SessionRating }) {
           ومعاها في التقييم: {r.extraCriteria.map((c) => `${c.label} ${c.value}/5`).join(' · ')}
         </p>
       )}
-      <p className="text-[10px] mt-1" style={{ color: '#8b968f' }}>
-        الدرجة = متوسط كل معايير التقييم وقت الحفظ
-      </p>
       {r.notes && (
         <p className="text-[12px] mt-1" style={{ color: '#3f4944' }}>
           {r.notes}
@@ -184,7 +181,10 @@ export default async function TeacherRatingsPage() {
             {avgInter == null ? '—' : avgInter}
           </p>
 
-          <h2 className="text-[14px] font-bold mt-5 mb-2">تقييمات الحصص</h2>
+          <h2 className="text-[14px] font-bold mt-5 mb-1">تقييمات الحصص</h2>
+          <p className="text-[11px] mb-2" style={{ color: '#6f7974' }}>
+            الدرجة = متوسط كل معايير التقييم وقت الحفظ
+          </p>
           <div className="space-y-2">
             {sessions.map((r) => (
               <RatingCard key={r.id} r={r} />
