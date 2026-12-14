@@ -60,7 +60,10 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
   const sp = useSearchParams()
   const studentId = sp.get('student') || ''
   const slot = sp.get('time') || ''
+  const teacherId = sp.get('teacher') || ''
   const [student, setStudent] = useState<Student | null>(null)
+  const [teacherNameOnly, setTeacherNameOnly] = useState<string>('')
+  const [teacherStudents, setTeacherStudents] = useState<{ id: string; name: string; code: string | null }[]>([])
   const [loading, setLoading] = useState(true)
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [pending, start] = useTransition()
@@ -81,6 +84,23 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
     revision: null,
     homework: null,
   })
+
+  useEffect(() => {
+    if (studentId || !teacherId) return
+    const supabase = createClient()
+    ;(async () => {
+      const { data: t } = await supabase.from('teachers').select('id, name').eq('id', teacherId).maybeSingle()
+      setTeacherNameOnly((t as any)?.name || '')
+      const { data: list } = await supabase
+        .from('students')
+        .select('id, name, code')
+        .eq('teacher_id', teacherId)
+        .eq('status', 'نشط')
+        .order('name')
+        .limit(80)
+      setTeacherStudents((list as any) || [])
+    })()
+  }, [studentId, teacherId])
 
   useEffect(() => {
     if (!studentId) {
@@ -198,6 +218,42 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
       }
       setMsg({ type: 'ok', text: (r as any)?.message || 'تم حفظ تقييم الحلقة — هيظهر للإدارة والمعلم' })
     })
+  }
+
+  if (!studentId && teacherId) {
+    return (
+      <div className="p-4">
+        <header className="flex items-center gap-3 mb-3">
+          <Link href={backHref} className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm">
+            <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
+          </Link>
+          <div>
+            <h1 className="text-[16px] font-bold">تقييم الحلقة</h1>
+            <p className="text-[12px]" style={{ color: '#6f7974' }}>
+              {teacherNameOnly || 'المعلم'} · اختر الطالب
+            </p>
+          </div>
+        </header>
+        {teacherStudents.length === 0 ? (
+          <p className="text-center text-[13px] py-8" style={{ color: '#6f7974' }}>
+            مفيش طلاب نشطين على المعلم ده
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {teacherStudents.map((st) => (
+              <Link
+                key={st.id}
+                href={`/admin/session-desk?student=${st.id}${slot ? `&time=${slot}` : ''}`}
+                className="card p-3 flex items-center justify-between text-[13px]"
+              >
+                <span className="font-bold">{st.name}</span>
+                <span style={{ color: '#6f7974' }}>{st.code || ''}</span>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+    )
   }
 
   if (!studentId) {
