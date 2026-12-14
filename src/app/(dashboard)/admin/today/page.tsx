@@ -83,7 +83,7 @@ export default async function TodayPage() {
           const studentId = e.student_id || ''
           return (
             <div key={e.id} className="card p-3 text-[13px]">
-              <Link href={studentId ? `${hubBase}?student=${studentId}` : hubBase} className="block">
+              <Link href={studentId ? `/admin/session-desk?student=${studentId}&time=${encodeURIComponent(time)}` : hubBase} className="block">
                 <div className="flex justify-between items-start gap-2">
                   <p className="font-bold text-[14px]">{e.students?.name || '—'}</p>
                   <span className="font-bold shrink-0" style={{ color: '#176b52' }} dir="ltr">
@@ -101,7 +101,7 @@ export default async function TodayPage() {
                     <span className="badge-warn">لم تُسجَّل</span>
                   )}
                   <span className="text-[12px] font-semibold" style={{ color: '#176b52' }}>
-                    تقييم · حضور · غياب ›
+                    تقييم الحلقة · حضور · غياب ›
                   </span>
                 </div>
               </Link>

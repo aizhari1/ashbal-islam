@@ -64,6 +64,9 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
   const [student, setStudent] = useState<Student | null>(null)
   const [teacherNameOnly, setTeacherNameOnly] = useState<string>('')
   const [teacherStudents, setTeacherStudents] = useState<{ id: string; name: string; code: string | null }[]>([])
+  const [todaySlots, setTodaySlots] = useState<
+    { studentId: string; name: string; code: string | null; time: string; teacher: string }[]
+  >([])
   const [loading, setLoading] = useState(true)
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [pending, start] = useTransition()
@@ -84,6 +87,31 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
     revision: null,
     homework: null,
   })
+
+  useEffect(() => {
+    if (studentId || teacherId) return
+    const supabase = createClient()
+    ;(async () => {
+      const dow = new Date().getDay()
+      const { data } = await supabase
+        .from('schedule_entries')
+        .select('id, start_time, student_id, students(name, code), teachers(name)')
+        .eq('day_of_week', dow)
+        .order('start_time')
+        .limit(200)
+      setTodaySlots(
+        ((data as any[]) || [])
+          .filter((e) => e.student_id)
+          .map((e) => ({
+            studentId: e.student_id,
+            name: e.students?.name || 'بدون اسم',
+            code: e.students?.code || null,
+            time: (e.start_time || '').slice(0, 5),
+            teacher: e.teachers?.name || '',
+          }))
+      )
+    })()
+  }, [studentId, teacherId])
 
   useEffect(() => {
     if (studentId || !teacherId) return
@@ -258,13 +286,43 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
 
   if (!studentId) {
     return (
-      <div className="p-6">
-        <p className="text-center text-[14px]" style={{ color: '#6f7974' }}>
-          اضغط على طالب من مواعيد اليوم
-        </p>
-        <Link href={backHref} className="btn-primary block text-center mt-4 py-3">
-          مواعيد اليوم
-        </Link>
+      <div className="p-4">
+        <header className="flex items-center gap-3 mb-3">
+          <Link href={backHref} className="w-9 h-9 rounded-full bg-white flex items-center justify-center shadow-sm">
+            <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
+          </Link>
+          <div>
+            <h1 className="text-[16px] font-bold">تقييم الحلقة</h1>
+            <p className="text-[12px]" style={{ color: '#6f7974' }}>
+              حصص النهاردة · اختر الطالب
+            </p>
+          </div>
+        </header>
+        {todaySlots.length === 0 ? (
+          <p className="text-center text-[13px] py-8" style={{ color: '#6f7974' }}>
+            مفيش حصص على الجدول النهاردة
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {todaySlots.map((slot) => (
+              <Link
+                key={`${slot.studentId}-${slot.time}`}
+                href={`/admin/session-desk?student=${slot.studentId}&time=${encodeURIComponent(slot.time)}`}
+                className="card p-3 flex items-center justify-between gap-2 text-[13px]"
+              >
+                <span className="min-w-0">
+                  <span className="font-bold block truncate">{slot.name}</span>
+                  <span className="block text-[11px]" style={{ color: '#6f7974' }}>
+                    {slot.code || ''} {slot.teacher ? `· ${slot.teacher}` : ''}
+                  </span>
+                </span>
+                <span className="shrink-0 font-bold" style={{ color: '#176b52' }}>
+                  {slot.time || '—'}
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
     )
   }
