@@ -43,7 +43,9 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
         </Link>
         <div className="flex-1 min-w-0">
           <h1 className="text-[16px] font-bold truncate">{student.name}</h1>
-          <p className="text-[12px] text-[#6f7974]">{student.code}</p>
+          <p className="text-[12px] text-[#6f7974]">
+            {(student as any).teachers?.name || '—'} · {student.code}
+          </p>
         </div>
         <Link href={`/admin/certificates/new?student=${id}`} className="text-[#c5a45d]">
           <span className="material-symbols-outlined">workspace_premium</span>
@@ -75,67 +77,91 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 shadow-sm mb-3 space-y-1.5 text-[13px]">
-          <p>
-            <b>الحالة:</b> {student.status}
-          </p>
-          <p>
-            <b>المعلم:</b> {(student as any).teachers?.name || '—'}
-          </p>
-          <p>
-            <b>الهاتف:</b> {student.phone || '—'}
-          </p>
-          <p>
-            <b>الباقة:</b> {student.monthly_sessions || '—'} حصة · {student.price_per_session || '—'} ج
-          </p>
-          <p>
-            <b>آخر حصة:</b>{' '}
-            {student.last_session_num != null
-              ? student.monthly_sessions
-                ? `${displaySessionInPackage(student.last_session_num, student.monthly_sessions)} من ${student.monthly_sessions}`
-                : student.last_session_num
-              : '—'}
-          </p>
-          <p>
-            <b>المستحق:</b>{' '}
-            <span style={{ color: Number(student.amount_due) > 0 ? '#ba1a1a' : '#176b52' }}>
+        <div className="bg-white rounded-2xl p-3.5 mb-4 shadow-sm flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[15px] font-bold truncate">{student.name}</p>
+            <p className="text-[12px] truncate" style={{ color: '#6f7974' }}>
+              {student.code} · {student.status} · {(student as any).teachers?.name || '—'} · مستحق{' '}
               {Number(student.amount_due || 0).toLocaleString('ar-EG')} ج
-            </span>
-          </p>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 mb-3">
+            </p>
+          </div>
           <Link
             href={`/supervisor/edit-student?id=${student.id}`}
-            className="btn-primary text-center py-2.5 text-[13px]"
+            className="shrink-0 text-[12px] font-bold rounded-xl px-3 py-2"
+            style={{ background: '#e8f7f0', color: '#176b52' }}
           >
-            تعديل البيانات والعدّاد
+            تغيير
           </Link>
-          <Link
-            href={`/admin/payments?student=${student.id}`}
-            className="text-center py-2.5 text-[13px] font-bold rounded-xl bg-white"
-            style={{ color: '#755b1b', border: '1px solid #e5efe8' }}
-          >
-            تسجيل دفعة
-          </Link>
-          {isAdmin && (
-            <Link
-              href={`/admin/session-settle?student=${student.id}`}
-              className="text-center py-2.5 text-[13px] font-bold rounded-xl bg-white col-span-2"
-              style={{ color: '#ba1a1a', border: '1px solid #e5efe8' }}
-            >
-              حصص المعلم عند الطالب (حذف/إضافة)
-            </Link>
-          )}
         </div>
 
-        <StudentActions
+        <h2 className="text-[14px] font-bold mb-2">ماذا تريد أن تعمل مع {student.name}؟</h2>
+        <div className="space-y-2 mb-4">
+          {[
+            {
+              href: `/admin/session-desk?student=${student.id}`,
+              icon: 'rate_review',
+              title: 'تقييم حصة المعلم',
+              sub: 'أداء · صوت · نت',
+            },
+            {
+              href: `/admin/attended?student=${student.id}`,
+              icon: 'fact_check',
+              title: 'الحضور والتحضير',
+              sub: 'أرشيف الحصص · تسجيل حضور/غياب',
+            },
+            {
+              href: '#transfer',
+              icon: 'swap_horiz',
+              title: 'تغيير المعلم / النقل',
+              sub: 'تحويل لمعلم آخر',
+            },
+            {
+              href: `/admin/teacher-absences?teacher=${student.teacher_id || ''}`,
+              icon: 'event_busy',
+              title: 'تسجيل غياب معلم',
+              sub: `غياب ${(student as any).teachers?.name || 'المعلم'}`,
+            },
+            { href: '#details', icon: 'badge', title: 'ملف الطالب', sub: 'بيانات · حالة · تفاصيل' },
+            {
+              href: `/admin/payments?student=${student.id}`,
+              icon: 'payments',
+              title: 'تسجيل دفعة',
+              sub: 'مالية · طرق الدفع',
+            },
+          ].map((item) => (
+            <Link
+              key={item.title}
+              href={item.href}
+              className="bg-white rounded-2xl p-3 shadow-sm flex items-center gap-3"
+            >
+              <span className="material-symbols-outlined" style={{ color: '#176b52' }}>
+                {item.icon}
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-[13px] font-bold">{item.title}</span>
+                <span className="block text-[11px]" style={{ color: '#6f7974' }}>
+                  {item.sub}
+                </span>
+              </span>
+              <span className="material-symbols-outlined text-[18px]" style={{ color: '#9aa5a0' }}>
+                chevron_left
+              </span>
+            </Link>
+          ))}
+        </div>
+
+        <div id="transfer" className="scroll-mt-20 mb-3">
+          <h2 className="text-[14px] font-bold mb-2">تغيير المعلم / الحالة</h2>
+          <StudentActions
           studentId={student.id}
           studentName={student.name}
           currentStatus={student.status}
           currentTeacherId={student.teacher_id}
-          teachers={teachers ?? []}
-        />
+            teachers={teachers ?? []}
+          />
+        </div>
+
+        <div id="details" className="scroll-mt-20">
 
         <h2 className="text-[14px] font-bold mt-5 mb-2">المدفوعات</h2>
         <div className="space-y-2 mb-4">
@@ -168,6 +194,7 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
               لا حضور
             </p>
           )}
+        </div>
         </div>
       </main>
     </div>
