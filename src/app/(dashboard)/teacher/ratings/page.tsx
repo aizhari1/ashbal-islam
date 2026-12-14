@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
-import { fmtDate } from '@/lib/format'
   average,
   cameraRate,
   loadAdminRatings,
@@ -12,6 +11,7 @@ import { fmtDate } from '@/lib/format'
   loadSupervisionPoints,
   type SessionRating,
 } from '@/lib/teacher-ratings'
+import { fmtDate } from '@/lib/format'
 
 export const dynamic = 'force-dynamic'
 
