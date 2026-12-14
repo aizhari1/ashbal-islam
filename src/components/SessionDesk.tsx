@@ -331,6 +331,11 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
               className="input w-full"
               required
             />
+            {/^\d{4}-\d{2}-\d{2}$/.test(sessionDate) && (
+              <p className="text-[11px] mt-1" style={{ color: '#176b52' }}>
+                {sessionDate.slice(8, 10)}/{sessionDate.slice(5, 7)}/{sessionDate.slice(0, 4)}
+              </p>
+            )}
           </div>
 
           <div>
