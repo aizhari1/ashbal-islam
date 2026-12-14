@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
+import { fmtDate } from '@/lib/format'
   average,
   cameraRate,
   loadAdminRatings,

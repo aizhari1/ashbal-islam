@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { countSessionRatings, loadSessionRatings } from '@/lib/teacher-ratings'
+import { fmtDate } from '@/lib/format'
 
 export const dynamic = 'force-dynamic'
 
