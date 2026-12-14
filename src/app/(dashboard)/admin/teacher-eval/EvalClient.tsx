@@ -144,7 +144,9 @@ export default function EvalClient({
                   min={1}
                   max={5}
                   value={c[k]}
-                  className="w-full"
+                  className="range-ashbal"
+                  style={{ ['--range-pct' as any]: `${((c[k] - 1) / 4) * 100}%` }}
+                  aria-label={label}
                   onChange={(e) => setC((x) => ({ ...x, [k]: Number(e.target.value) }))}
                 />
               </div>

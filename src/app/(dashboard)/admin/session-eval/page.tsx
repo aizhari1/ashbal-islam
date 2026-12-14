@@ -6,6 +6,7 @@ import { saveSessionTeacherEval } from './actions'
 import Link from 'next/link'
 import { todayKey } from '@/lib/dues'
 import { CAMERA_STATES, cameraColor, type CameraState } from '@/lib/camera'
+import { parseNote } from '@/lib/teacher-ratings'
 
 type Teacher = { id: string; name: string }
 type Student = { id: string; name: string; code: string | null; teacher_id: string | null }
@@ -210,26 +211,40 @@ export default function SessionEvalPage() {
           </div>
 
           <div>
-            <label className="text-[11px] font-bold block mb-1">الأداء ({performance}/5)</label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-[11px] font-bold">الأداء</label>
+              <span className="text-[12px] font-bold" style={{ color: '#176b52' }}>
+                {performance}/5
+              </span>
+            </div>
             <input
               type="range"
               min={1}
               max={5}
               value={performance}
               onChange={(e) => setPerformance(Number(e.target.value))}
-              className="w-full"
+              className="range-ashbal"
+              style={{ ['--range-pct' as any]: `${((performance - 1) / 4) * 100}%` }}
+              aria-label="الأداء"
             />
           </div>
 
           <div>
-            <label className="text-[11px] font-bold block mb-1">الجودة ({quality}/5)</label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-[11px] font-bold">الجودة</label>
+              <span className="text-[12px] font-bold" style={{ color: '#176b52' }}>
+                {quality}/5
+              </span>
+            </div>
             <input
               type="range"
               min={1}
               max={5}
               value={quality}
               onChange={(e) => setQuality(Number(e.target.value))}
-              className="w-full"
+              className="range-ashbal"
+              style={{ ['--range-pct' as any]: `${((quality - 1) / 4) * 100}%` }}
+              aria-label="الجودة"
             />
           </div>
 
@@ -257,6 +272,9 @@ export default function SessionEvalPage() {
           <div className="space-y-2">
             {history.map((h) => {
               const d = h.details || {}
+              // التقييمات القديمة كان التفاعل والمعايير جوه نص الملاحظة — بنفصلهم هنا للعرض بس
+              const parsed = parseNote(d.notes)
+              const interaction = Number(d.interaction) || parsed.interaction
               return (
                 <div key={h.id} className="card p-3 text-[12px]">
                   <p className="font-bold text-[13px]">
@@ -265,8 +283,14 @@ export default function SessionEvalPage() {
                   </p>
                   <p style={{ color: '#6f7974' }}>
                     {d.session_date} · كاميرا: {d.camera} · أداء {d.performance}/5 · جودة {d.quality}/5
+                    {interaction ? ` · تفاعل ${interaction}/5` : ''}
                   </p>
-                  {d.notes && <p className="mt-0.5">{d.notes}</p>}
+                  {parsed.extraCriteria.length > 0 && (
+                    <p className="mt-0.5" style={{ color: '#755b1b' }}>
+                      ومعاها في التقييم: {parsed.extraCriteria.map((c) => `${c.label} ${c.value}/5`).join(' · ')}
+                    </p>
+                  )}
+                  {parsed.rest && <p className="mt-0.5">{parsed.rest}</p>}
                   <p className="text-[10px] mt-1" style={{ color: '#6f7974' }}>
                     {d.evaluator_role === 'supervisor' ? 'إشراف' : 'إدارة'}
                     {d.evaluator_name ? ` · ${d.evaluator_name}` : ''} ·{' '}
