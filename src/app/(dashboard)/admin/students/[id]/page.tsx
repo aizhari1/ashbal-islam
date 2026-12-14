@@ -83,7 +83,7 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
             <p className="text-[15px] font-bold truncate">{student.name}</p>
             <p className="text-[12px] truncate" style={{ color: '#6f7974' }}>
               {student.code} · {student.status} · {(student as any).teachers?.name || '—'} · مستحق{' '}
-              {Number(student.amount_due || 0).toLocaleString('ar-EG')} ج
+              <span dir="ltr">{Number(student.amount_due || 0).toLocaleString('ar-EG')} ج</span>
             </p>
           </div>
           <Link
@@ -169,7 +169,9 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
           {(payments ?? []).map((p) => (
             <div key={p.id} className="bg-white rounded-xl p-3 flex justify-between text-[13px]">
               <span>{fmtDate(p.payment_date, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
-              <b>{Number(p.amount).toLocaleString('ar-EG')} ج</b>
+              <b>
+                <span dir="ltr">{Number(p.amount).toLocaleString('ar-EG')} ج</span>
+              </b>
             </div>
           ))}
           {(!payments || payments.length === 0) && (

@@ -221,7 +221,11 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
           t.camScored++
         }
       }
-      if (d.notes) t.sessionNotes.push(`${d.session_date ? fmtDate(d.session_date, { day: 'numeric', month: 'long', year: 'numeric' }) : ''}: ${d.notes}`)
+      if (d.notes)
+        t.sessionNotes.push(
+          `${d.session_date ? 'حصة ' + fmtDate(d.session_date, { day: 'numeric', month: 'long', year: 'numeric' }) + ' — ' : ''}` +
+            String(d.notes).replace(/ · /g, '، ').replace(/: /g, ' ')
+        )
     } else if (l.action === 'admin_teacher_eval') {
       const t = T.get(l.entity_id)
       if (t && Number(d.score)) {
