@@ -5,7 +5,6 @@ import { createClient } from '@/lib/supabase/client'
 import { saveSessionTeacherEval } from './actions'
 import Link from 'next/link'
 import { todayKey } from '@/lib/dues'
-import DateField from '@/components/DateField'
 import { CAMERA_STATES, cameraColor, type CameraState } from '@/lib/camera'
 import { parseNote } from '@/lib/teacher-ratings'
 
@@ -186,7 +185,7 @@ export default function SessionEvalPage() {
 
           <div>
             <label className="text-[11px] font-bold block mb-1">تاريخ الحصة</label>
-            <DateField value={sessionDate} onChange={(e) => setSessionDate(e.target.value)} className="input" required />
+            <input type="date" value={sessionDate} onChange={(e) => setSessionDate(e.target.value)} className="input" required />
           </div>
 
           <div>
