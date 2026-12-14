@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { monthBounds } from '@/lib/dues'
 import { CAMERA_STATES, cameraScore, emptyCameraCounts } from '@/lib/camera'
 import { loadCumulativeConfig } from '@/lib/cumulative-config'
+import { fmtDate } from '@/lib/format'
 
 const r1 = (n: number) => Math.round(n * 10) / 10
 
@@ -220,7 +221,7 @@ export async function computeCumulative(month: string): Promise<CumRow[]> {
           t.camScored++
         }
       }
-      if (d.notes) t.sessionNotes.push(`${d.session_date || ''}: ${d.notes}`)
+      if (d.notes) t.sessionNotes.push(`${d.session_date ? fmtDate(d.session_date, { day: 'numeric', month: 'long', year: 'numeric' }) : ''}: ${d.notes}`)
     } else if (l.action === 'admin_teacher_eval') {
       const t = T.get(l.entity_id)
       if (t && Number(d.score)) {
