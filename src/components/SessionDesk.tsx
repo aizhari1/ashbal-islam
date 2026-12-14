@@ -497,7 +497,7 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
             {pending ? 'جاري الحفظ...' : 'حفظ تقييم الحلقة'}
           </button>
           <p className="text-[10px] text-center" style={{ color: '#6f7974' }}>
-            التقييم بيتسجّل ويظهر للإدارة · ويؤثر على تقييم المعلم
+            الإرسال بيسجّل التقييم ومعاه حالة المعلم والطالب · مش بيسجّل حضور ولا حصة · وبيظهر في تقييم المعلم
           </p>
         </form>
 
