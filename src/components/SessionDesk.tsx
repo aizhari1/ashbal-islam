@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { saveSessionTeacherEval } from '@/app/(dashboard)/admin/session-eval/actions'
 import { logTeacherAbsence } from '@/app/(dashboard)/admin/teacher-absences/actions'
 import { todayKey } from '@/lib/dues'
+import DateField from '@/components/DateField'
 import { CAMERA_STATES, cameraColor, type CameraState } from '@/lib/camera'
 
 type Student = {
@@ -301,8 +302,7 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
 
           <div>
             <label className="text-[11px] font-bold block mb-1">تاريخ الحصة</label>
-            <input
-              type="date"
+            <DateField
               value={sessionDate}
               onChange={(e) => setSessionDate(e.target.value)}
               className="input w-full"
@@ -312,7 +312,7 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
 
           <div>
             <p className="text-[12px] font-bold mb-1.5">الكاميرا</p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {CAMERA_STATES.map((c) => (
                 <Chip key={c} active={camera === c} onClick={() => setCamera(c)} tone={c === 'مغلقة' ? 'red' : c === 'فتحت متأخر' || c === 'جزئي' ? 'amber' : 'green'}>
                   {c}
