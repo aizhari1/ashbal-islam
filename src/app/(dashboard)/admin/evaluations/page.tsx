@@ -85,7 +85,7 @@ export default async function EvaluationsPage() {
                     <p className="font-bold truncate">{r.teacherName}</p>
                     <p className="text-[11px]" style={{ color: '#6f7974' }}>
                       {r.studentName ? `${r.studentName} · ` : ''}
-                      حصة {r.sessionDate || r.createdAt.slice(0, 10)}
+                      حصة {fmtDate(r.sessionDate || r.createdAt, { day: 'numeric', month: 'long', year: 'numeric' })}
                       {r.evaluatorName
                         ? ` · ${r.evaluatorRole === 'admin' ? 'إدارة' : 'إشراف'}: ${r.evaluatorName}`
                         : ''}
