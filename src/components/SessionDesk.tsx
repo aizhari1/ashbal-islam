@@ -7,7 +7,6 @@ import { createClient } from '@/lib/supabase/client'
 import { saveSessionTeacherEval } from '@/app/(dashboard)/admin/session-eval/actions'
 import { logTeacherAbsence } from '@/app/(dashboard)/admin/teacher-absences/actions'
 import { todayKey } from '@/lib/dues'
-import DateField from '@/components/DateField'
 import { CAMERA_STATES, cameraColor, type CameraState } from '@/lib/camera'
 
 type Student = {
@@ -114,6 +113,15 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
       ])
       setStudent((s as any) || null)
       setTodayStatus(att?.status || null)
+      const stateMap: Record<string, 'حضر' | 'أجّل' | 'متأخر'> = {
+        حاضر: 'حضر',
+        حضر: 'حضر',
+        مؤجل: 'أجّل',
+        'أجّل': 'أجّل',
+        متأخر: 'متأخر',
+      }
+      const recorded = stateMap[att?.status || '']
+      if (recorded) setStudentState(recorded)
       const tid = (s as any)?.teacher_id
       if (tid && abs) {
         const hit = abs.some((row: any) => {
@@ -320,22 +328,12 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
             <span className="material-symbols-outlined" style={{ color: '#176b52' }}>
               rate_review
             </span>
-            <h2 className="text-[14px] font-bold">3) تقييم أداء الحلقة</h2>
+            <h2 className="text-[14px] font-bold">3) تقييم الحلقة</h2>
           </div>
 
           <div>
             <label className="text-[11px] font-bold block mb-1">تاريخ الحصة</label>
-            <DateField
-              value={sessionDate}
-              onChange={(e) => setSessionDate(e.target.value)}
-              className="input w-full"
-              required
-            />
-            {/^\d{4}-\d{2}-\d{2}$/.test(sessionDate) && (
-              <p className="text-[11px] mt-1" style={{ color: '#176b52' }}>
-                {sessionDate.slice(8, 10)}/{sessionDate.slice(5, 7)}/{sessionDate.slice(0, 4)}
-              </p>
-            )}
+            <DatePicker value={sessionDate} onChange={setSessionDate} />
           </div>
 
           <div>
@@ -442,6 +440,38 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
         </Link>
       </main>
     </>
+  )
+}
+
+const AR_MONTHS = [
+  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+]
+
+function DatePicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [y, m, d] = (value || todayKey()).split('-')
+  const year = Number(y) || new Date().getFullYear()
+  const years = [year, year - 1, year - 2]
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const set = (ny: string, nm: string, nd: string) => onChange(`${ny}-${nm}-${nd}`)
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      <select className="input" value={d} onChange={(e) => set(y, m, e.target.value)}>
+        {Array.from({ length: 31 }, (_, i) => pad(i + 1)).map((v) => (
+          <option key={v} value={v}>{Number(v)}</option>
+        ))}
+      </select>
+      <select className="input" value={m} onChange={(e) => set(y, e.target.value, d)}>
+        {AR_MONTHS.map((name, i) => (
+          <option key={name} value={pad(i + 1)}>{name}</option>
+        ))}
+      </select>
+      <select className="input" value={y} onChange={(e) => set(y, e.target.value, d)}>
+        {years.map((n) => (
+          <option key={n} value={String(n)}>{n}</option>
+        ))}
+      </select>
+    </div>
   )
 }
 
