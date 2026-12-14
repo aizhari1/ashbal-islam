@@ -32,6 +32,8 @@ export type SessionRating = {
   extraCriteria: { label: string; value: number }[]
   /** حضور المعلم/الطالب اللي كان متسجل في نص الملاحظة */
   presence: { teacher: string | null; student: string | null }
+  /** التقييم فيه عمل طالب مخزّن كأرقام (score_version 2) */
+  hasWork: boolean
   evaluatorName: string | null
   evaluatorRole: string | null
 }
@@ -127,9 +129,27 @@ export function parseNote(notes: string | null | undefined): {
   return { interaction, extraCriteria, presence: { teacher, student }, rest: rest || null }
 }
 
+const WORK_LABELS: { key: string; label: string }[] = [
+  { key: 'memorization', label: 'الحفظ' },
+  { key: 'tajweed', label: 'التجويد' },
+  { key: 'revision', label: 'المراجعة' },
+  { key: 'homework', label: 'الواجب' },
+]
+
+/** عمل الطالب المخزّن كأرقام — الأولوية له على أي حاجة مكتوبة في نص الملاحظة */
+function workCriteria(d: any): { label: string; value: number }[] {
+  const out: { label: string; value: number }[] = []
+  for (const w of WORK_LABELS) {
+    const n = Number(d?.[w.key])
+    if (Number.isFinite(n) && n > 0) out.push({ label: w.label, value: n })
+  }
+  return out
+}
+
 export function mapSessionRating(row: any): SessionRating {
   const d = (row?.details || {}) as any
   const parsed = parseNote(d.notes)
+  const work = workCriteria(d)
   return {
     id: String(row?.id || ''),
     createdAt: String(row?.created_at || ''),
@@ -145,8 +165,9 @@ export function mapSessionRating(row: any): SessionRating {
     score: num(d.score),
     notes: txt(d.notes),
     noteText: parsed.rest,
-    extraCriteria: parsed.extraCriteria,
+    extraCriteria: work.length ? work : parsed.extraCriteria,
     presence: parsed.presence,
+    hasWork: work.length > 0,
     evaluatorName: txt(d.evaluator_name),
     evaluatorRole: txt(d.evaluator_role),
   }

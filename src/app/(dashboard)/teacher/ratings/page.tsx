@@ -74,10 +74,16 @@ function RatingCard({ r }: { r: SessionRating }) {
         <Crit label="تفاعل" value={r.interaction} />
         <Crit label="الدرجة" value={r.score} />
       </div>
-      {scoreMismatch && (
+      {r.hasWork ? (
         <p className="text-[10px] mt-1" style={{ color: '#8b968f' }}>
-          الدرجة المسجّلة هنا من تقييم أقدم كان بيحسب معايير زيادة، مش متوسط الأداء والجودة
+          الدرجة = نصف حصة ونصف عمل الطالب
         </p>
+      ) : (
+        scoreMismatch && (
+          <p className="text-[10px] mt-1" style={{ color: '#8b968f' }}>
+            الدرجة المسجّلة هنا من تقييم أقدم كان بيحسب معايير زيادة، مش متوسط الأداء والجودة
+          </p>
+        )
       )}
       {r.extraCriteria.length > 0 && (
         <p className="text-[11px] mt-2" style={{ color: '#755b1b' }}>

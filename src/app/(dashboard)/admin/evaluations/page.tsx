@@ -115,14 +115,20 @@ export default async function EvaluationsPage() {
                     </div>
                   ))}
                 </div>
-                {r.score != null &&
+                {r.hasWork ? (
+                  <p className="text-[10px] mt-1" style={{ color: '#8b968f' }}>
+                    الدرجة = نصف حصة ونصف عمل الطالب
+                  </p>
+                ) : (
+                  r.score != null &&
                   r.performance != null &&
                   r.quality != null &&
                   Math.abs(r.score - Math.round(((r.performance + r.quality) / 2) * 10) / 10) > 0.1 && (
                     <p className="text-[10px] mt-1" style={{ color: '#8b968f' }}>
                       الدرجة المسجّلة من تقييم أقدم كان بيحسب معايير زيادة
                     </p>
-                  )}
+                  )
+                )}
                 {r.extraCriteria.length > 0 && (
                   <p className="text-[11px] mt-2" style={{ color: '#755b1b' }}>
                     ومعاها في التقييم: {r.extraCriteria.map((c) => `${c.label} ${c.value}/5`).join(' · ')}

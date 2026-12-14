@@ -73,6 +73,13 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
   const [quality, setQuality] = useState(4)
   const [notes, setNotes] = useState('')
   const [sessionDate, setSessionDate] = useState(todayKey())
+  // عمل الطالب — أربع خانات 1–5. من غير اختيار = null (التقييم القديم من غيرها)
+  const [work, setWork] = useState<{ memorization: number | null; tajweed: number | null; revision: number | null; homework: number | null }>({
+    memorization: null,
+    tajweed: null,
+    revision: null,
+    homework: null,
+  })
 
   useEffect(() => {
     if (!studentId) {
@@ -158,6 +165,9 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
     fd.set('performance', String(performance))
     fd.set('quality', String(quality))
     fd.set('interaction', String(interaction))
+    for (const [k, v] of Object.entries(work)) {
+      if (v != null) fd.set(k, String(v))
+    }
     // التقييم مش بيكتب حضور ومش بيسجّل حصة: الحصة بتتسجل من شاشة الحضور بس
     const extra = [notes.trim(), teacherPresent ? `المعلم: ${teacherPresent}` : ''].filter(Boolean).join(' · ')
     fd.set('notes', extra)
@@ -342,6 +352,41 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
                 </Chip>
               ))}
             </div>
+          </div>
+
+          <div className="pt-3 mt-1" style={{ borderTop: '1px solid #e3efe8' }}>
+            <div className="flex items-center gap-2 mb-1">
+              <span className="material-symbols-outlined text-[18px]" style={{ color: '#176b52' }}>
+                assignment_ind
+              </span>
+              <h3 className="text-[14px] font-bold">عمل الطالب</h3>
+            </div>
+            <p className="text-[11px] mb-2" style={{ color: '#6f7974' }}>
+              الأربعة دول بيدخلوا في درجة الحصة مع الأداء والجودة
+            </p>
+            {(
+              [
+                { key: 'memorization' as const, label: 'الحفظ' },
+                { key: 'tajweed' as const, label: 'التجويد' },
+                { key: 'revision' as const, label: 'المراجعة' },
+                { key: 'homework' as const, label: 'الواجب' },
+              ]
+            ).map((row) => (
+              <div key={row.key} className="mb-2">
+                <p className="text-[12px] font-bold mb-1.5">{row.label}</p>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <Chip
+                      key={n}
+                      active={work[row.key] === n}
+                      onClick={() => setWork((w) => ({ ...w, [row.key]: w[row.key] === n ? null : n }))}
+                    >
+                      {n}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
 
           <textarea
