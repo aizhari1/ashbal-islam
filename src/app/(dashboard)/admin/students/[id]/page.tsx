@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { StudentActions } from './StudentActions'
 import { tenureLabel } from '@/lib/student-tenure'
 import { displaySessionInPackage } from '@/lib/dues'
+import { fmtDate } from '@/lib/format'
 
 export default async function StudentDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -167,8 +168,8 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
         <div className="space-y-2 mb-4">
           {(payments ?? []).map((p) => (
             <div key={p.id} className="bg-white rounded-xl p-3 flex justify-between text-[13px]">
-              <span>{p.payment_date}</span>
-              <b>{Number(p.amount).toLocaleString('ar-EG')}</b>
+              <span>{fmtDate(p.payment_date, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+              <b>{Number(p.amount).toLocaleString('ar-EG')} ج</b>
             </div>
           ))}
           {(!payments || payments.length === 0) && (
@@ -183,7 +184,7 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
           {(attendance ?? []).map((a) => (
             <div key={a.id} className="bg-white rounded-xl p-3 flex justify-between text-[13px]">
               <span>
-                {a.session_date}
+                {fmtDate(a.session_date, { day: 'numeric', month: 'long', year: 'numeric' })}
                 {a.session_num != null ? ` · حصة ${a.session_num}` : ''}
               </span>
               <span>{a.status}</span>
