@@ -66,7 +66,8 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [pending, start] = useTransition()
 
-  const [teacherPresent, setTeacherPresent] = useState<'حضر' | 'غاب' | null>(null)
+  const [teacherPresent, setTeacherPresent] = useState<'حضر' | 'متأخر' | 'غاب' | null>(null)
+  const [studentState, setStudentState] = useState<'حضر' | 'أجّل' | 'متأخر' | null>(null)
   const [todayStatus, setTodayStatus] = useState<string | null>(null)
   const [camera, setCamera] = useState<CameraState>('مفتوحة')
   const [interaction, setInteraction] = useState(4)
@@ -125,7 +126,7 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
     })()
   }, [studentId])
 
-  function markTeacher(kind: 'حضر' | 'غاب') {
+  function markTeacher(kind: 'حضر' | 'متأخر' | 'غاب') {
     if (!student?.teacher_id) {
       setMsg({ type: 'err', text: 'لا يوجد معلم مرتبط بالطالب' })
       return
@@ -134,6 +135,11 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
     if (kind === 'حضر') {
       setTeacherPresent('حضر')
       setMsg({ type: 'ok', text: 'تم تسجيل حضور المعلم' })
+      return
+    }
+    if (kind === 'متأخر') {
+      setTeacherPresent('متأخر')
+      setMsg({ type: 'ok', text: 'المعلم متأخر' })
       return
     }
     start(async () => {
@@ -170,7 +176,11 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
       if (v != null) fd.set(k, String(v))
     }
     // التقييم مش بيكتب حضور ومش بيسجّل حصة: الحصة بتتسجل من شاشة الحضور بس
-    const extra = [notes.trim(), teacherPresent ? `المعلم: ${teacherPresent}` : ''].filter(Boolean).join(' · ')
+    const extra = [
+      notes.trim(),
+      teacherPresent ? `المعلم: ${teacherPresent}` : '',
+      studentState ? `الطالب: ${studentState}` : '',
+    ].filter(Boolean).join(' · ')
     fd.set('notes', extra)
     start(async () => {
       const r = await saveSessionTeacherEval(fd)
@@ -260,9 +270,12 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
           <p className="text-[11px]" style={{ color: '#6f7974' }}>
             {teacherName}
           </p>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <Chip active={teacherPresent === 'حضر'} onClick={() => markTeacher('حضر')} disabled={pending}>
               حضر ✓
+            </Chip>
+            <Chip active={teacherPresent === 'متأخر'} onClick={() => markTeacher('متأخر')} tone="amber" disabled={pending}>
+              متأخر
             </Chip>
             <Chip active={teacherPresent === 'غاب'} onClick={() => markTeacher('غاب')} tone="red" disabled={pending}>
               غاب ✕
@@ -277,9 +290,19 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
             </span>
             <h2 className="text-[14px] font-bold">2) حضور الطالب</h2>
           </div>
-          <p className="text-[12px]" style={{ color: '#3f4944' }}>
-            التقييم مش بيسجّل حصة. حضور الطالب والحصة بيتسجلوا من شاشة الحضور، والحصة بتتحسب من هناك بس.
-          </p>
+          <div className="grid grid-cols-3 gap-2">
+            {(['حضر', 'أجّل', 'متأخر'] as const).map((st) => (
+              <Chip
+                key={st}
+                active={studentState === st}
+                onClick={() => setStudentState(studentState === st ? null : st)}
+                tone={st === 'متأخر' ? 'amber' : 'green'}
+                disabled={pending}
+              >
+                {st}
+              </Chip>
+            ))}
+          </div>
           {todayStatus ? (
             <p className="text-[12px]">
               مسجّل النهاردة:{' '}
@@ -398,10 +421,10 @@ function SessionDeskInner({ backHref }: { backHref: string }) {
           />
 
           <button type="submit" disabled={pending || !student.teacher_id} className="btn-primary w-full py-3.5 text-[14px]">
-            {pending ? 'جاري الحفظ...' : 'حفظ تقييم الحلقة'}
+            {pending ? 'جاري الإرسال...' : 'إرسال التقييم'}
           </button>
           <p className="text-[10px] text-center" style={{ color: '#6f7974' }}>
-            التقييم بيتسجّل ويظهر للإدارة والمعلم · ومش بيسجّل حصة
+            الإرسال بيسجّل حالة المعلم وحالة الطالب والتقييم مع بعض · مش بيسجّل حصة
           </p>
         </form>
 
