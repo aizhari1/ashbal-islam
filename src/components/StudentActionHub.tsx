@@ -14,16 +14,10 @@ type Props = {
 
 const ACTIONS = (role: 'admin' | 'supervisor', s: SearchStudent) => [
   {
-    href: `/admin/session-eval?student=${s.id}`,
+    href: `/admin/session-desk?student=${s.id}`,
     icon: 'rate_review',
-    title: 'تقييم حصة المعلم',
-    desc: 'أداء · صوت · نت',
-  },
-  {
-    href: `/admin/schedule?student=${s.id}`,
-    icon: 'fact_check',
-    title: 'الحضور والتحضير',
-    desc: 'أرشيف الحصص · تسجيل حضور/غياب',
+    title: 'حضور وتقييم الحصة',
+    desc: 'المعلم · الطالب · الكاميرا · الجودة · الإرسال — كله في صفحة واحدة',
   },
   {
     href: `/admin/transfer?student=${s.id}`,
@@ -41,12 +35,6 @@ const ACTIONS = (role: 'admin' | 'supervisor', s: SearchStudent) => [
         },
       ]
     : []),
-  {
-    href: '/admin/teacher-absences',
-    icon: 'event_busy',
-    title: 'تسجيل غياب معلم',
-    desc: `غياب ${s.teacher_name || 'المعلم'}`,
-  },
   {
     href: `/admin/students/${s.id}`,
     icon: 'person',
