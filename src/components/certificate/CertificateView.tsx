@@ -12,6 +12,10 @@ const NAME_COLOR: Record<string, string> = {
   ashbal_blue: '#1a4a9a',
   ashbal_burgundy: '#7a1a2e',
   ashbal_turquoise: '#b07a20',
+  kids_toddlers: '#12503b',
+  kids_boys: '#12503b',
+  kids_boys2: '#12503b',
+  men_teachers: '#12503b',
 }
 
 const LAYOUT: Record<
@@ -67,6 +71,46 @@ const LAYOUT: Record<
     sealRight: '12%',
     sealSize: 100,
   },
+  kids_toddlers: {
+    nameTop: '52.3%',
+    nameSize: 42,
+    dateBottom: '1.5%',
+    dateLeft: '35%',
+    dateWidth: '0%',
+    sealBottom: '0%',
+    sealRight: '0%',
+    sealSize: 0,
+  },
+  kids_boys: {
+    nameTop: '52.3%',
+    nameSize: 42,
+    dateBottom: '1.5%',
+    dateLeft: '35%',
+    dateWidth: '0%',
+    sealBottom: '0%',
+    sealRight: '0%',
+    sealSize: 0,
+  },
+  kids_boys2: {
+    nameTop: '52.3%',
+    nameSize: 42,
+    dateBottom: '1.5%',
+    dateLeft: '35%',
+    dateWidth: '0%',
+    sealBottom: '0%',
+    sealRight: '0%',
+    sealSize: 0,
+  },
+  men_teachers: {
+    nameTop: '52.3%',
+    nameSize: 42,
+    dateBottom: '1.5%',
+    dateLeft: '35%',
+    dateWidth: '0%',
+    sealBottom: '0%',
+    sealRight: '0%',
+    sealSize: 0,
+  },
 }
 
 function OfficialCard({ data }: { data: CertificateData }) {
@@ -109,7 +153,7 @@ function OfficialCard({ data }: { data: CertificateData }) {
           {name}
         </div>
       )}
-      {date && (
+      {date && lay.dateWidth !== '0%' && (
         <div
           style={{
             position: 'absolute',
@@ -128,7 +172,8 @@ function OfficialCard({ data }: { data: CertificateData }) {
           {date}
         </div>
       )}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {lay.sealSize > 0 && (
+      // eslint-disable-next-line @next/next/no-img-element
       <img
         src={SEAL_URL}
         alt=""
@@ -144,6 +189,7 @@ function OfficialCard({ data }: { data: CertificateData }) {
           opacity: 0.92,
         }}
       />
+      )}
     </div>
   )
 }
