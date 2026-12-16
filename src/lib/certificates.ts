@@ -50,10 +50,10 @@ export const OFFICIAL_BG: Record<string, string> = {
   ashbal_blue: `${SB}/templates/blue.jpg?v=3`,
   ashbal_burgundy: `${SB}/templates/burgundy.jpg?v=3`,
   ashbal_turquoise: `${SB}/templates/turquoise.jpg?v=3`,
-  kids_toddlers: '/certificates/kids-toddlers.jpg?v=1',
-  kids_boys: '/certificates/kids-boys.jpg?v=1',
-  kids_boys2: '/certificates/kids-boys2.jpg?v=1',
-  men_teachers: '/certificates/men-teachers.jpg?v=1',
+  kids_toddlers: '/api/cert-ready?f=kids-toddlers',
+  kids_boys: '/api/cert-ready?f=kids-boys',
+  kids_boys2: '/api/cert-ready?f=kids-boys2',
+  men_teachers: '/api/cert-ready?f=men-teachers',
 }
 
 export const OFFICIAL_BG_PROXY: Record<string, string> = {
@@ -61,10 +61,10 @@ export const OFFICIAL_BG_PROXY: Record<string, string> = {
   ashbal_blue: '/api/cert-asset?f=templates/blue.jpg',
   ashbal_burgundy: '/api/cert-asset?f=templates/burgundy.jpg',
   ashbal_turquoise: '/api/cert-asset?f=templates/turquoise.jpg',
-  kids_toddlers: '/certificates/kids-toddlers.jpg?v=1',
-  kids_boys: '/certificates/kids-boys.jpg?v=1',
-  kids_boys2: '/certificates/kids-boys2.jpg?v=1',
-  men_teachers: '/certificates/men-teachers.jpg?v=1',
+  kids_toddlers: '/api/cert-ready?f=kids-toddlers',
+  kids_boys: '/api/cert-ready?f=kids-boys',
+  kids_boys2: '/api/cert-ready?f=kids-boys2',
+  men_teachers: '/api/cert-ready?f=men-teachers',
 }
 
 export const SEAL_URL = `${SB}/seal.png?v=2`
