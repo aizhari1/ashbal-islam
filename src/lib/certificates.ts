@@ -15,6 +15,10 @@ export type TemplateKey =
   | 'men'
   | 'women'
   | 'navy'
+  | 'kids_toddlers'
+  | 'kids_boys'
+  | 'kids_boys2'
+  | 'men_teachers'
 
 export type CertificateData = {
   template: TemplateKey
@@ -46,6 +50,10 @@ export const OFFICIAL_BG: Record<string, string> = {
   ashbal_blue: `${SB}/templates/blue.jpg?v=3`,
   ashbal_burgundy: `${SB}/templates/burgundy.jpg?v=3`,
   ashbal_turquoise: `${SB}/templates/turquoise.jpg?v=3`,
+  kids_toddlers: '/certificates/kids-toddlers.jpg?v=1',
+  kids_boys: '/certificates/kids-boys.jpg?v=1',
+  kids_boys2: '/certificates/kids-boys2.jpg?v=1',
+  men_teachers: '/certificates/men-teachers.jpg?v=1',
 }
 
 export const OFFICIAL_BG_PROXY: Record<string, string> = {
@@ -53,6 +61,10 @@ export const OFFICIAL_BG_PROXY: Record<string, string> = {
   ashbal_blue: '/api/cert-asset?f=templates/blue.jpg',
   ashbal_burgundy: '/api/cert-asset?f=templates/burgundy.jpg',
   ashbal_turquoise: '/api/cert-asset?f=templates/turquoise.jpg',
+  kids_toddlers: '/certificates/kids-toddlers.jpg?v=1',
+  kids_boys: '/certificates/kids-boys.jpg?v=1',
+  kids_boys2: '/certificates/kids-boys2.jpg?v=1',
+  men_teachers: '/certificates/men-teachers.jpg?v=1',
 }
 
 export const SEAL_URL = `${SB}/seal.png?v=2`
@@ -69,6 +81,7 @@ export const TEMPLATES: {
   { key: 'ashbal_blue', name: 'تقدير — أزرق', desc: 'القالب الرسمي الأزرق', category: 'official' },
   { key: 'ashbal_burgundy', name: 'تقدير — عنابي', desc: 'القالب الرسمي العنابي', category: 'official' },
   { key: 'ashbal_turquoise', name: 'شكر — تركواز', desc: 'القالب الرسمي التركواز', category: 'official' },
+  { key: 'men_teachers', name: 'المعلمون — تصميم جاهز', desc: 'تصميم جاهز · معلمان', gender: 'male', category: 'men' },
   { key: 'navy', name: 'كحلي عصري', desc: 'كحلي وذهبي · تصميم عصري', gender: 'male', category: 'men' },
   { key: 'men', name: 'أخضر وقور', desc: 'أخضر وذهبي وقور', gender: 'male', category: 'men' },
   { key: 'gold', name: 'ذهبي كلاسيك', desc: 'إطار ذهبي على ورق عاجي', gender: 'male', category: 'men' },
@@ -77,6 +90,9 @@ export const TEMPLATES: {
   { key: 'medal', name: 'ميدالية التفوّق', desc: 'وسام بأكاليل الغار', gender: 'female', category: 'women' },
   { key: 'boys', name: 'الأشبال (أولاد)', desc: 'أزرق مرح', gender: 'male', category: 'kids' },
   { key: 'girls', name: 'الزهرات (بنات)', desc: 'وردي مرح', gender: 'female', category: 'kids' },
+  { key: 'kids_toddlers', name: 'الأشبال الصغار', desc: 'تصميم جاهز · طفلان', category: 'kids' },
+  { key: 'kids_boys', name: 'الأشبال — صبيان', desc: 'تصميم جاهز · صبيان', gender: 'male', category: 'kids' },
+  { key: 'kids_boys2', name: 'الأشبال — صبيان 2', desc: 'تصميم جاهز · صبيان', gender: 'male', category: 'kids' },
   { key: 'kids', name: 'أشبال المرح', desc: 'ألوان وفرحة للصغار', category: 'kids' },
 ]
 
