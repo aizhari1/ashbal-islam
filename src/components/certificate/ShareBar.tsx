@@ -144,7 +144,7 @@ const LAYOUT: Record<
     sealSize: 100,
   },
   kids_toddlers: {
-    nameTop: 0.556,
+    nameTop: 0.523,
     nameSize: 42,
     dateBottom: 0.02,
     dateLeft: 0.35,
@@ -154,7 +154,7 @@ const LAYOUT: Record<
     sealSize: 0,
   },
   kids_boys: {
-    nameTop: 0.556,
+    nameTop: 0.523,
     nameSize: 42,
     dateBottom: 0.02,
     dateLeft: 0.35,
@@ -164,7 +164,7 @@ const LAYOUT: Record<
     sealSize: 0,
   },
   kids_boys2: {
-    nameTop: 0.556,
+    nameTop: 0.523,
     nameSize: 42,
     dateBottom: 0.02,
     dateLeft: 0.35,
@@ -174,7 +174,7 @@ const LAYOUT: Record<
     sealSize: 0,
   },
   men_teachers: {
-    nameTop: 0.556,
+    nameTop: 0.523,
     nameSize: 42,
     dateBottom: 0.02,
     dateLeft: 0.35,
