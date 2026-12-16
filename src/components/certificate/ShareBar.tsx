@@ -84,6 +84,10 @@ const NAME_COLOR: Record<string, string> = {
   ashbal_blue: '#1a4a9a',
   ashbal_burgundy: '#7a1a2e',
   ashbal_turquoise: '#b07a20',
+  kids_toddlers: '#12503b',
+  kids_boys: '#12503b',
+  kids_boys2: '#12503b',
+  men_teachers: '#12503b',
 }
 
 const LAYOUT: Record<
@@ -139,6 +143,46 @@ const LAYOUT: Record<
     sealRight: 0.12,
     sealSize: 100,
   },
+  kids_toddlers: {
+    nameTop: 0.556,
+    nameSize: 42,
+    dateBottom: 0.02,
+    dateLeft: 0.35,
+    dateWidth: 0,
+    sealBottom: 0,
+    sealRight: 0,
+    sealSize: 0,
+  },
+  kids_boys: {
+    nameTop: 0.556,
+    nameSize: 42,
+    dateBottom: 0.02,
+    dateLeft: 0.35,
+    dateWidth: 0,
+    sealBottom: 0,
+    sealRight: 0,
+    sealSize: 0,
+  },
+  kids_boys2: {
+    nameTop: 0.556,
+    nameSize: 42,
+    dateBottom: 0.02,
+    dateLeft: 0.35,
+    dateWidth: 0,
+    sealBottom: 0,
+    sealRight: 0,
+    sealSize: 0,
+  },
+  men_teachers: {
+    nameTop: 0.556,
+    nameSize: 42,
+    dateBottom: 0.02,
+    dateLeft: 0.35,
+    dateWidth: 0,
+    sealBottom: 0,
+    sealRight: 0,
+    sealSize: 0,
+  },
 }
 
 async function renderOfficialCanvas(data: CertificateData): Promise<Blob | null> {
@@ -185,7 +229,7 @@ async function renderOfficialCanvas(data: CertificateData): Promise<Blob | null>
       ctx.font = `bold ${lay.nameSize}px "Aref Ruqaa", "Amiri", "Traditional Arabic", serif`
       ctx.fillText(name, CERT_W / 2, CERT_H * lay.nameTop)
     }
-    if (date) {
+    if (date && lay.dateWidth > 0) {
       const boxW = CERT_W * lay.dateWidth
       const boxX = CERT_W * lay.dateLeft + boxW / 2
       const boxY = CERT_H * (1 - lay.dateBottom)
@@ -195,7 +239,7 @@ async function renderOfficialCanvas(data: CertificateData): Promise<Blob | null>
       ctx.textBaseline = 'middle'
       ctx.fillText(date, boxX, boxY)
     }
-    if (seal) {
+    if (seal && lay.sealSize > 0) {
       const s = lay.sealSize
       const sx = CERT_W * (1 - lay.sealRight) - s
       const sy = CERT_H * (1 - lay.sealBottom) - s
