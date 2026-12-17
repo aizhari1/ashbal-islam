@@ -117,10 +117,10 @@ const LAYOUT: Record<
   },
   // التصاميم الجاهزة الأربعة: الاسم بيتكتب على السطر المنقّط اللي في التصميم نفسه،
   // والتاريخ والختم مش مرسومين لأن التصميم فيه ختمه وتوقيعه خلاص.
-  ashbal_boys: { nameTop: '52.5%', nameSize: 40, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
-  ashbal_kids: { nameTop: '52.5%', nameSize: 40, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
-  ashbal_men: { nameTop: '52.5%', nameSize: 40, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
-  ashbal_girls: { nameTop: '52.5%', nameSize: 40, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
+  ashbal_boys: { nameTop: '52.3%', nameSize: 42, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
+  ashbal_kids: { nameTop: '52.3%', nameSize: 42, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
+  ashbal_men: { nameTop: '52.3%', nameSize: 42, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
+  ashbal_girls: { nameTop: '52.3%', nameSize: 42, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
 }
 
 function OfficialCard({ data }: { data: CertificateData }) {
