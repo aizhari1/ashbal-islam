@@ -7,7 +7,7 @@ import { BRAND, OFFICIAL_BG, SEAL_URL, fmtArabicDate, fmtShortDate, subtitleFor 
 export const CERT_W = 1123
 export const CERT_H = 794
 
-const NAME_COLOR: Record<string, string> = {
+export const NAME_COLOR: Record<string, string> = {
   ashbal_green: '#8a6a1a',
   ashbal_blue: '#1a4a9a',
   ashbal_burgundy: '#7a1a2e',
@@ -22,19 +22,26 @@ const NAME_COLOR: Record<string, string> = {
   ashbal_girls: '#12503b',
 }
 
-const LAYOUT: Record<
-  string,
-  {
-    nameTop: string
-    nameSize: number
-    dateBottom: string
-    dateLeft: string
-    dateWidth: string
-    sealBottom: string
-    sealRight: string
-    sealSize: number
-  }
-> = {
+export type CertLayout = {
+  nameTop: string
+  nameSize: number
+  dateBottom: string
+  dateLeft: string
+  dateWidth: string
+  sealBottom: string
+  sealRight: string
+  sealSize: number
+  /** مركز الاسم عموديًا للرسم على canvas — يطابق موضع الاسم في الشاشة */
+  nameCenter?: string
+  /** تاريخ الشهادة في شريط أسفل التصميم (بدل dateBottom/dateLeft) */
+  dateTop?: string
+  dateSize?: number
+  /** سطر المحفوظ / التقدّم داخل التصميم */
+  detailsTop?: string
+  detailsSize?: number
+}
+
+export const LAYOUT: Record<string, CertLayout> = {
   ashbal_green: {
     nameTop: '40%',
     nameSize: 44,
@@ -115,12 +122,13 @@ const LAYOUT: Record<
     sealRight: '0%',
     sealSize: 0,
   },
-  // التصاميم الجاهزة الأربعة: الاسم بيتكتب على السطر المنقّط اللي في التصميم نفسه،
-  // والتاريخ والختم مش مرسومين لأن التصميم فيه ختمه وتوقيعه خلاص.
-  ashbal_boys: { nameTop: '52.3%', nameSize: 42, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
-  ashbal_kids: { nameTop: '52.3%', nameSize: 42, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
-  ashbal_men: { nameTop: '52.3%', nameSize: 42, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
-  ashbal_girls: { nameTop: '52.3%', nameSize: 42, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
+  // التصاميم الجاهزة الأربعة: الاسم على السطر المنقّط، والتاريخ في الشريط الفاضي أسفل
+  // اللوحة (فوق سطري التوقيع والمدير العام)، والمحفوظ/التقدّم في الفراغ بين سطر
+  // التمنيات وحرف اللوحة. الختم مش مرسوم لأن التصميم فيه ختمه.
+  ashbal_boys: { nameTop: '52.3%', nameSize: 42, nameCenter: '56.2%', dateTop: '86.4%', dateSize: 16, detailsTop: '81.7%', detailsSize: 16, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
+  ashbal_kids: { nameTop: '52.3%', nameSize: 42, nameCenter: '56.2%', dateTop: '86.4%', dateSize: 16, detailsTop: '81.7%', detailsSize: 16, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
+  ashbal_men: { nameTop: '52.3%', nameSize: 42, nameCenter: '56.2%', dateTop: '86.4%', dateSize: 16, detailsTop: '81.7%', detailsSize: 16, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
+  ashbal_girls: { nameTop: '52.3%', nameSize: 42, nameCenter: '56.2%', dateTop: '86.4%', dateSize: 16, detailsTop: '81.7%', detailsSize: 16, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
 }
 
 function OfficialCard({ data }: { data: CertificateData }) {
@@ -129,6 +137,10 @@ function OfficialCard({ data }: { data: CertificateData }) {
   const lay = LAYOUT[data.template] || LAYOUT.ashbal_green
   const name = data.studentName?.trim() || ''
   const date = fmtShortDate(data.issueDate)
+  const details = [
+    data.memorized?.trim() ? `المحفوظ: ${data.memorized.trim()}` : '',
+    data.progress?.trim() ? `التقدّم: ${data.progress.trim()}` : '',
+  ].filter(Boolean)
 
   return (
     <div style={{ width: CERT_W, height: CERT_H, position: 'relative', overflow: 'hidden', direction: 'rtl' }}>
@@ -163,7 +175,45 @@ function OfficialCard({ data }: { data: CertificateData }) {
           {name}
         </div>
       )}
-      {date && lay.dateWidth !== '0%' && (
+      {details.length > 0 && lay.detailsTop && (
+        <div
+          style={{
+            position: 'absolute',
+            top: lay.detailsTop,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            width: '52%',
+            textAlign: 'center',
+            fontFamily: 'Amiri, serif',
+            fontSize: lay.detailsSize || 18,
+            fontWeight: 700,
+            color: '#1b3a17',
+            zIndex: 2,
+          }}
+        >
+          {details.join('  ·  ')}
+        </div>
+      )}
+      {date && lay.dateTop && (
+        <div
+          style={{
+            position: 'absolute',
+            top: lay.dateTop,
+            left: '35%',
+            width: '30%',
+            textAlign: 'center',
+            fontFamily: 'Amiri, serif',
+            fontSize: lay.dateSize || 16,
+            fontWeight: 700,
+            color: '#2a2210',
+            zIndex: 2,
+            letterSpacing: 1,
+          }}
+        >
+          {date}
+        </div>
+      )}
+      {date && !lay.dateTop && lay.dateWidth !== '0%' && (
         <div
           style={{
             position: 'absolute',

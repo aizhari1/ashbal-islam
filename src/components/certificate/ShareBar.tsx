@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { toBlob, toPng } from 'html-to-image'
-import { CertificateCard, CERT_H, CERT_W } from './CertificateView'
+import { CertificateCard, CERT_H, CERT_W, LAYOUT, NAME_COLOR } from './CertificateView'
 import type { CertificateData } from '@/lib/certificates'
 import {
   OFFICIAL_BG,
@@ -79,111 +79,7 @@ function loadFromDataURL(dataUrl: string): Promise<HTMLImageElement> {
   })
 }
 
-const NAME_COLOR: Record<string, string> = {
-  ashbal_green: '#8a6a1a',
-  ashbal_blue: '#1a4a9a',
-  ashbal_burgundy: '#7a1a2e',
-  ashbal_turquoise: '#b07a20',
-  kids_toddlers: '#12503b',
-  kids_boys: '#12503b',
-  kids_boys2: '#12503b',
-  men_teachers: '#12503b',
-}
-
-const LAYOUT: Record<
-  string,
-  {
-    nameTop: number
-    nameSize: number
-    dateBottom: number
-    dateLeft: number
-    dateWidth: number
-    sealBottom: number
-    sealRight: number
-    sealSize: number
-  }
-> = {
-  ashbal_green: {
-    nameTop: 0.4,
-    nameSize: 44,
-    dateBottom: 0.112,
-    dateLeft: 0.08,
-    dateWidth: 0.22,
-    sealBottom: 0.08,
-    sealRight: 0.18,
-    sealSize: 110,
-  },
-  ashbal_blue: {
-    nameTop: 0.41,
-    nameSize: 44,
-    dateBottom: 0.112,
-    dateLeft: 0.08,
-    dateWidth: 0.22,
-    sealBottom: 0.08,
-    sealRight: 0.18,
-    sealSize: 110,
-  },
-  ashbal_burgundy: {
-    nameTop: 0.42,
-    nameSize: 44,
-    dateBottom: 0.112,
-    dateLeft: 0.08,
-    dateWidth: 0.22,
-    sealBottom: 0.08,
-    sealRight: 0.18,
-    sealSize: 110,
-  },
-  ashbal_turquoise: {
-    nameTop: 0.39,
-    nameSize: 44,
-    dateBottom: 0.145,
-    dateLeft: 0.34,
-    dateWidth: 0.32,
-    sealBottom: 0.07,
-    sealRight: 0.12,
-    sealSize: 100,
-  },
-  kids_toddlers: {
-    nameTop: 0.523,
-    nameSize: 42,
-    dateBottom: 0.02,
-    dateLeft: 0.35,
-    dateWidth: 0,
-    sealBottom: 0,
-    sealRight: 0,
-    sealSize: 0,
-  },
-  kids_boys: {
-    nameTop: 0.523,
-    nameSize: 42,
-    dateBottom: 0.02,
-    dateLeft: 0.35,
-    dateWidth: 0,
-    sealBottom: 0,
-    sealRight: 0,
-    sealSize: 0,
-  },
-  kids_boys2: {
-    nameTop: 0.523,
-    nameSize: 42,
-    dateBottom: 0.02,
-    dateLeft: 0.35,
-    dateWidth: 0,
-    sealBottom: 0,
-    sealRight: 0,
-    sealSize: 0,
-  },
-  men_teachers: {
-    nameTop: 0.523,
-    nameSize: 42,
-    dateBottom: 0.02,
-    dateLeft: 0.35,
-    dateWidth: 0,
-    sealBottom: 0,
-    sealRight: 0,
-    sealSize: 0,
-  },
-}
+const pct = (v?: string) => (v ? parseFloat(v) / 100 : 0)
 
 async function renderOfficialCanvas(data: CertificateData): Promise<Blob | null> {
   const direct = OFFICIAL_BG[data.template]
@@ -221,28 +117,54 @@ async function renderOfficialCanvas(data: CertificateData): Promise<Blob | null>
     const name = data.studentName?.trim() || ''
     const date = fmtShortDate(data.issueDate)
     const color = NAME_COLOR[data.template] || '#6b4208'
+    const details = [
+      data.memorized?.trim() ? `المحفوظ: ${data.memorized.trim()}` : '',
+      data.progress?.trim() ? `التقدّم: ${data.progress.trim()}` : '',
+    ].filter(Boolean)
 
+    // نحمّل الخطوط المطلوبة قبل الرسم، وإلا الاسم بيتطلع بخط تاني في الصورة المحمّلة
+    try {
+      await Promise.all([
+        (document as any).fonts?.load('700 42px "Aref Ruqaa"'),
+        (document as any).fonts?.load('700 44px "Aref Ruqaa"'),
+        (document as any).fonts?.load('700 16px Amiri'),
+        (document as any).fonts?.load('700 22px Amiri'),
+      ])
+      await (document as any).fonts?.ready
+    } catch {
+      /* ignore */
+    }
+
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
     if (name) {
       ctx.fillStyle = color
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
       ctx.font = `bold ${lay.nameSize}px "Aref Ruqaa", "Amiri", "Traditional Arabic", serif`
-      ctx.fillText(name, CERT_W / 2, CERT_H * lay.nameTop)
+      ctx.fillText(name, CERT_W / 2, CERT_H * pct(lay.nameCenter || lay.nameTop))
     }
-    if (date && lay.dateWidth > 0) {
-      const boxW = CERT_W * lay.dateWidth
-      const boxX = CERT_W * lay.dateLeft + boxW / 2
-      const boxY = CERT_H * (1 - lay.dateBottom)
+    if (details.length && lay.detailsTop) {
+      const size = lay.detailsSize || 18
+      ctx.fillStyle = '#1b3a17'
+      ctx.font = `bold ${size}px Amiri, "Traditional Arabic", serif`
+      ctx.fillText(details.join('  ·  '), CERT_W / 2, CERT_H * pct(lay.detailsTop) + size * 0.7)
+    }
+    if (date && lay.dateTop) {
+      const size = lay.dateSize || 16
+      ctx.fillStyle = '#2a2210'
+      ctx.font = `bold ${size}px Amiri, serif`
+      ctx.fillText(date, CERT_W / 2, CERT_H * pct(lay.dateTop) + size * 0.7)
+    } else if (date && pct(lay.dateWidth) > 0) {
+      const boxW = CERT_W * pct(lay.dateWidth)
+      const boxX = CERT_W * pct(lay.dateLeft) + boxW / 2
+      const boxY = CERT_H * (1 - pct(lay.dateBottom))
       ctx.fillStyle = '#2a2218'
       ctx.font = 'bold 22px Amiri, serif'
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
       ctx.fillText(date, boxX, boxY)
     }
     if (seal && lay.sealSize > 0) {
       const s = lay.sealSize
-      const sx = CERT_W * (1 - lay.sealRight) - s
-      const sy = CERT_H * (1 - lay.sealBottom) - s
+      const sx = CERT_W * (1 - pct(lay.sealRight)) - s
+      const sy = CERT_H * (1 - pct(lay.sealBottom)) - s
       ctx.drawImage(seal, sx, sy, s, s)
     }
 
