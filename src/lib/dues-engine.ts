@@ -193,6 +193,35 @@ export async function computeAndSyncDues(
   let dueList = computeDueReminders(students, lastPay, attDays)
   dueList = dueList.filter((r) => !prepaidIds.has(r.id))
 
+  /**
+   * طلاب مسجّل عليهم مستحق في ملفهم (amount_due) بس المحرّك ما طلّعهمش:
+   * المحرّك بيعدّ الحضور بعد آخر دفعة، ولو الباقة خلصت بالعدّاد (أو الحصص اتعدّلت
+   * من «حصص المعلم عند الطالب») مكانش بيظهر الطالب خالص رغم إن عليه فلوس.
+   * بنضيفهم بمبلغهم المسجّل، إلا لو آخر دفعة سدّدت بالكامل وبعد آخر حصة.
+   */
+  const listed = new Set(dueList.map((r) => r.id))
+  for (const s of students) {
+    const stored = Math.max(0, Number(s.amount_due || 0))
+    if (stored <= 0 || listed.has(s.id) || prepaidIds.has(s.id)) continue
+    const lp = lastPay[s.id]
+    const lastSession = String(s.last_session_date || '').slice(0, 10)
+    if (lp && Number(lp.residual || 0) <= 0 && lastSession && lp.day >= lastSession) continue
+    dueList.push({
+      id: s.id,
+      code: s.code,
+      name: s.name,
+      phone: s.phone,
+      status: s.status || 'نشط',
+      outstanding: Math.round(stored * 100) / 100,
+      sessions_taken: Number(s.last_session_num || 0),
+      due_date: lastSession || lp?.day || '',
+      teacher_name: s.teacher_name || '—',
+      reason: 'مستحق مسجّل على الطالب (الباقة خلصت)',
+    })
+  }
+  const isActive = (r: { status: string }) => (r.status === 'نشط' || r.status === 'active' ? 1 : 0)
+  dueList.sort((a, b) => isActive(b) - isActive(a) || b.outstanding - a.outstanding)
+
   // الأساس = المستحق اليدوي (مش صفر) عشان المزامنة متمسحش manual_due من amount_due
   const dueById: Record<string, number> = {}
   for (const s of students) {
