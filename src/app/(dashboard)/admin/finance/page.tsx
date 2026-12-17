@@ -33,7 +33,7 @@ export default async function FinanceReminderPage() {
   } catch {
     /* ignore */
   }
-  const dueList = resetAt ? allDue.filter((s) => s.due_date && String(s.due_date).slice(0, 10) >= resetAt) : allDue
+  const dueList = resetAt ? allDue.filter((s) => !s.due_date || String(s.due_date).slice(0, 10) >= resetAt) : allDue
 
   const { data: reminders } = await supabase
     .from('activity_log')
