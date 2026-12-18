@@ -68,7 +68,7 @@ export default function CertificateBuilder({ students, initialStudentId }: { stu
 
   if (created) {
     return (
-      <div className="px-4 space-y-4">
+      <div className="px-4 space-y-4" style={{ color: '#1a1c1b' }}>
         <div className="rounded-2xl overflow-hidden shadow bg-white"><ScaledCertificate data={created.data} /></div>
         <p className="text-center text-[13px] font-bold" style={{ color: '#176b52' }}>✓ اتعملت الشهادة</p>
         <ShareBar data={created.data} certId={created.id} phone={created.phone} staff showPrint={false} />
@@ -81,14 +81,14 @@ export default function CertificateBuilder({ students, initialStudentId }: { stu
   }
 
   return (
-    <div className="px-4 space-y-4">
+    <div className="px-4 space-y-4" style={{ color: '#1a1c1b' }}>
       <div className="rounded-2xl overflow-hidden shadow bg-white sticky top-2 z-10"><ScaledCertificate data={shown} /></div>
 
       <section className="bg-white rounded-2xl p-4 space-y-3 shadow-sm">
         <h2 className="text-[14px] font-bold">المكرَّم</h2>
         <input className={input} style={bd} placeholder="ابحث باسم الطالب أو كوده..." value={q} onChange={(e) => setQ(e.target.value)} />
         {matches.map((s) => (
-          <button key={s.id} type="button" onClick={() => pickStudent(s)} className="w-full text-right rounded-xl px-3 py-2 text-[13px] bg-[#f4fbf7]">
+          <button key={s.id} type="button" onClick={() => pickStudent(s)} className="w-full text-right rounded-xl px-3 py-2 text-[13px] bg-[#f4fbf7]" style={{ color: '#1a1c1b' }}>
             <b>{s.name}</b> <span style={{ color: '#6f7974' }}>· {s.code} · {s.teacher || 'بدون معلم'}</span>
           </button>
         ))}
