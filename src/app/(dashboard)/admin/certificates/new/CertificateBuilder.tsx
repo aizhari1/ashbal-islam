@@ -95,7 +95,7 @@ export default function CertificateBuilder({ students, initialStudentId }: { stu
         {stu && <p className="text-[12px]" style={{ color: '#176b52' }}>✓ {stu.name}</p>}
         <div className="grid grid-cols-2 gap-2">
           {([['male', 'طالب / أستاذ'], ['female', 'طالبة / أستاذة']] as const).map(([g, l]) => (
-            <button key={g} type="button" onClick={() => setGender(g)} className="rounded-xl py-2 text-[13px] font-bold" style={{ background: d.gender === g ? '#176b52' : '#f4fbf7', color: d.gender === g ? '#fff' : '#3f4944' }}>{l}</button>
+            <button key={g} type="button" onClick={() => setGender(g)} className="rounded-xl py-2 text-[13px] font-bold" style={{ background: d.gender === g ? '#176b52' : '#f4fbf7', color: d.gender === g ? '#fff' : '#243029' }}>{l}</button>
           ))}
         </div>
         <div className="grid grid-cols-[110px_1fr] gap-2 items-end">
@@ -114,15 +114,15 @@ export default function CertificateBuilder({ students, initialStudentId }: { stu
         <h2 className="text-[14px] font-bold mb-3">القالب</h2>
         <div className="grid grid-cols-4 gap-1.5 mb-3">
           {CATEGORIES.map((c) => (
-            <button key={c.key} type="button" onClick={() => { setCat(c.key); const f = TEMPLATES.find((t) => t.category === c.key); if (f) { set('template', f.key as TemplateKey); if (f.gender) setGender(f.gender) } }} className="rounded-xl py-2 text-[12px] font-bold" style={{ background: cat === c.key ? '#176b52' : '#f4fbf7', color: cat === c.key ? '#fff' : '#3f4944' }}>{c.name}</button>
+            <button key={c.key} type="button" onClick={() => { setCat(c.key); const f = TEMPLATES.find((t) => t.category === c.key); if (f) { set('template', f.key as TemplateKey); if (f.gender) setGender(f.gender) } }} className="rounded-xl py-2 text-[12px] font-bold" style={{ background: cat === c.key ? '#176b52' : '#f4fbf7', color: cat === c.key ? '#fff' : '#243029' }}>{c.name}</button>
           ))}
         </div>
         <div className="grid grid-cols-2 gap-2.5">
           {TEMPLATES.filter((t) => t.category === cat).map((t) => (
             <button key={t.key} type="button" onClick={() => { set('template', t.key as TemplateKey); if (t.gender) setGender(t.gender) }} className="text-right rounded-xl p-1.5" style={{ border: `2.5px solid ${d.template === t.key ? '#176b52' : '#e5efe8'}`, background: d.template === t.key ? '#e8f7f0' : '#fff' }}>
-              <div className="rounded-lg overflow-hidden pointer-events-none"><ScaledCertificate data={{ ...d, template: t.key as TemplateKey, studentName: shown.studentName || 'اسم المكرَّم' }} /></div>
-              <p className="text-[12px] font-bold mt-1">{t.name}</p>
-              <p className="text-[10px]" style={{ color: '#6f7974' }}>{t.desc}</p>
+              <div className="rounded-lg overflow-hidden pointer-events-none" style={{ background: '#ffffff', color: '#1a1c1b' }}><ScaledCertificate data={{ ...d, template: t.key as TemplateKey, studentName: shown.studentName || 'اسم المكرَّم' }} /></div>
+              <p className="text-[12px] font-bold mt-1" style={{ color: '#243029' }}>{t.name}</p>
+              <p className="text-[10px]" style={{ color: '#566059' }}>{t.desc}</p>
             </button>
           ))}
         </div>
