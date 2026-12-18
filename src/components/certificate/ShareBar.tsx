@@ -146,8 +146,10 @@ async function renderOfficialCanvas(data: CertificateData): Promise<Blob | null>
     // التصاميم الجاهزة: نفس إحداثيات READY_LAYOUT اللي الشاشة بترسمها (خط الأساس)
     if (ready) {
       const detail = detailTextFor(data)
+      const teacher = data.teacherName?.trim() || ''
       const nameSize = fitSize(name, CERT_W * ready.nameMaxW, ready.nameSize, 26, 0.52)
       const detailSize = fitSize(detail, CERT_W * ready.detailMaxW, ready.detailSize, 12, 0.5)
+      const teacherSize = fitSize(teacher, CERT_W * ready.teacherMaxW, ready.teacherSize, 10, 0.52)
 
       ctx.textBaseline = 'alphabetic'
       if (name) {
@@ -164,6 +166,11 @@ async function renderOfficialCanvas(data: CertificateData): Promise<Blob | null>
         ctx.fillStyle = '#6b5a2a'
         ctx.font = `700 ${ready.dateSize}px ${DETAIL_FONT}`
         ctx.fillText(date, CERT_W / 2, (CERT_H * ready.dateBase) / 100)
+      }
+      if (teacher) {
+        ctx.fillStyle = color
+        ctx.font = `700 ${teacherSize}px ${NAME_FONT}`
+        ctx.fillText(teacher, CERT_W * ready.teacherX, (CERT_H * ready.teacherBase) / 100)
       }
       if (seal && lay.sealSize > 0) {
         const s = lay.sealSize

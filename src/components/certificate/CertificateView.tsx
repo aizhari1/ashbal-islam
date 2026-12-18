@@ -59,6 +59,11 @@ export type ReadyLayout = {
   /** تاريخ الشهادة */
   dateBase: number
   dateSize: number
+  /** اسم المعلّم فوق سطر التوقيع */
+  teacherBase: number
+  teacherX: number
+  teacherSize: number
+  teacherMaxW: number
 }
 
 export const NAME_FONT = "'Cairo', 'Amiri', 'Segoe UI', sans-serif"
@@ -84,6 +89,10 @@ export const READY_LAYOUT: Record<string, ReadyLayout> = {
     detailMaxW: 0.8,
     dateBase: 82.2,
     dateSize: 17,
+    teacherBase: 95.8,
+    teacherX: 0.29,
+    teacherSize: 15,
+    teacherMaxW: 0.26,
   },
   ashbal_girls: {
     nameBase: 59.6,
@@ -94,6 +103,10 @@ export const READY_LAYOUT: Record<string, ReadyLayout> = {
     detailMaxW: 0.8,
     dateBase: 82.2,
     dateSize: 17,
+    teacherBase: 95.8,
+    teacherX: 0.29,
+    teacherSize: 15,
+    teacherMaxW: 0.26,
   },
   ashbal_men: {
     nameBase: 59.6,
@@ -104,6 +117,10 @@ export const READY_LAYOUT: Record<string, ReadyLayout> = {
     detailMaxW: 0.8,
     dateBase: 82.2,
     dateSize: 17,
+    teacherBase: 95.8,
+    teacherX: 0.29,
+    teacherSize: 15,
+    teacherMaxW: 0.26,
   },
   ashbal_kids: {
     nameBase: 59.6,
@@ -114,6 +131,10 @@ export const READY_LAYOUT: Record<string, ReadyLayout> = {
     detailMaxW: 0.8,
     dateBase: 82.2,
     dateSize: 17,
+    teacherBase: 95.8,
+    teacherX: 0.29,
+    teacherSize: 15,
+    teacherMaxW: 0.26,
   },
 }
 
@@ -226,8 +247,10 @@ function ReadyText({ data }: { data: CertificateData }) {
   const name = data.studentName?.trim() || ''
   const date = fmtShortDate(data.issueDate)
   const detail = detailTextFor(data)
+  const teacher = data.teacherName?.trim() || ''
   const nameSize = fitSize(name, CERT_W * lay.nameMaxW, lay.nameSize, 26, 0.52)
   const detailSize = fitSize(detail, CERT_W * lay.detailMaxW, lay.detailSize, 12, 0.5)
+  const teacherSize = fitSize(teacher, CERT_W * lay.teacherMaxW, lay.teacherSize, 10, 0.52)
 
   return (
     <svg
@@ -249,6 +272,19 @@ function ReadyText({ data }: { data: CertificateData }) {
       {date && (
         <text x={CERT_W / 2} y={(CERT_H * lay.dateBase) / 100} textAnchor="middle" fill="#6b5a2a" fontFamily={DETAIL_FONT} fontWeight={700} fontSize={lay.dateSize}>
           {date}
+        </text>
+      )}
+      {teacher && (
+        <text
+          x={CERT_W * lay.teacherX}
+          y={(CERT_H * lay.teacherBase) / 100}
+          textAnchor="middle"
+          fill={color}
+          fontFamily={NAME_FONT}
+          fontWeight={700}
+          fontSize={teacherSize}
+        >
+          {teacher}
         </text>
       )}
     </svg>
