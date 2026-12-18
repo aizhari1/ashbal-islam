@@ -62,7 +62,7 @@ export type ReadyLayout = {
 }
 
 export const NAME_FONT = "'Cairo', 'Amiri', 'Segoe UI', sans-serif"
-export const DETAIL_FONT = "'Amiri', 'Traditional Arabic', serif"
+export const DETAIL_FONT = "'Cairo', 'Amiri', sans-serif"
 
 /** نسبة عرض الحرف من حجم الخط — تُستخدم لتصغير الخط لو النص أطول من المساحة */
 export function fitSize(text: string, maxPx: number, base: number, min: number, emPerChar = 0.53) {

@@ -38,7 +38,7 @@ export async function getCertificateSuggestions(studentId: string) {
   const scores = recent.flatMap((r: any) => [r.score_new, r.score_recent, r.score_far]).filter((x: any) => typeof x === 'number')
   const avg = scores.length ? Math.round((scores.reduce((a: number, b: number) => a + b, 0) / scores.length) * 10) / 10 : null
   const progress = recent.length
-    ? `أتمّ ${recent.length} حصة خلال آخر 30 يومًا${avg !== null ? ` · متوسط التقييم ${avg}/10` : ''}`
+    ? `أتمّ ${recent.length} ${recent.length >= 3 && recent.length <= 10 ? 'حصص' : 'حصة'} خلال آخر 30 يومًا${avg !== null ? ` · متوسط التقييم ${avg}/10` : ''}`
     : ''
   return {
     ok: true as const,
