@@ -26,7 +26,8 @@ export default function CertificateBuilder({ students, initialStudentId }: { stu
   const [pending, start] = useTransition()
   const msgIsDefault = useRef(true)
   const withPrefix = (n: string) => { const t = n.trim(); return !t || !prefix || /^(أستاذ|أستاذة|الأستاذ|الأستاذة|شيخ|الشيخ|ماما|مس)\b/.test(t) ? t : `${prefix} ${t}` }
-  const shown: CertificateData = { ...d, teacherName: withPrefix(d.teacherName), studentName: withPrefix(d.studentName) }
+  // اللقب للمعلّم بس — اسم الطالب يطلع زي ما هو من غير «أستاذ» قبله
+  const shown: CertificateData = { ...d, teacherName: withPrefix(d.teacherName) }
   const set = <K extends keyof CertificateData>(k: K, v: CertificateData[K]) => setD((x) => ({ ...x, [k]: v }))
 
   const matches = useMemo(() => {
@@ -57,7 +58,7 @@ export default function CertificateBuilder({ students, initialStudentId }: { stu
     if (!d.studentName.trim()) return setMsg('اختار الطالب أو اكتب اسمه')
     start(async () => {
       const r: any = await createCertificate({
-        student_id: stu?.id || null, student_name: withPrefix(d.studentName), teacher_name: withPrefix(d.teacherName), gender: d.gender, template: d.template,
+        student_id: stu?.id || null, student_name: d.studentName.trim(), teacher_name: withPrefix(d.teacherName), gender: d.gender, template: d.template,
         title: d.title, memorized: d.memorized, progress: d.progress, message: d.message, issue_date: d.issueDate, signer: d.signer,
       })
       if (r?.error) return setMsg(r.error)
@@ -98,7 +99,7 @@ export default function CertificateBuilder({ students, initialStudentId }: { stu
           ))}
         </div>
         <div className="grid grid-cols-[110px_1fr] gap-2 items-end">
-          <label className="block text-[12px] font-bold">اللقب
+          <label className="block text-[12px] font-bold">لقب المعلّم
             <select className={input} style={bd} value={prefix} onChange={(e) => setPrefix(e.target.value as any)}>
               <option value="">بدون</option>
               <option value="أستاذ">أستاذ</option>

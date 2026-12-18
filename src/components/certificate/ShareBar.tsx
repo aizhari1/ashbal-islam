@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { toBlob, toPng } from 'html-to-image'
-import { CertificateCard, CERT_H, CERT_W, LAYOUT, NAME_COLOR } from './CertificateView'
+import { CertificateCard, CERT_H, CERT_W, DETAIL_FONT, LAYOUT, NAME_COLOR, NAME_FONT, READY_LAYOUT, detailTextFor, fitSize } from './CertificateView'
 import type { CertificateData } from '@/lib/certificates'
 import {
   OFFICIAL_BG,
@@ -114,6 +114,7 @@ async function renderOfficialCanvas(data: CertificateData): Promise<Blob | null>
     ctx.drawImage(bg, 0, 0, CERT_W, CERT_H)
 
     const lay = LAYOUT[data.template] || LAYOUT.ashbal_green
+    const ready = READY_LAYOUT[data.template]
     const name = data.studentName?.trim() || ''
     const date = fmtShortDate(data.issueDate)
     const color = NAME_COLOR[data.template] || '#6b4208'
@@ -125,8 +126,12 @@ async function renderOfficialCanvas(data: CertificateData): Promise<Blob | null>
     // نحمّل الخطوط المطلوبة قبل الرسم، وإلا الاسم بيتطلع بخط تاني في الصورة المحمّلة
     try {
       await Promise.all([
+        (document as any).fonts?.load('700 44px Cairo'),
+        (document as any).fonts?.load('700 46px Cairo'),
         (document as any).fonts?.load('700 42px "Aref Ruqaa"'),
         (document as any).fonts?.load('700 44px "Aref Ruqaa"'),
+        (document as any).fonts?.load('700 17px Amiri'),
+        (document as any).fonts?.load('700 20px Amiri'),
         (document as any).fonts?.load('700 16px Amiri'),
         (document as any).fonts?.load('700 22px Amiri'),
       ])
@@ -137,6 +142,38 @@ async function renderOfficialCanvas(data: CertificateData): Promise<Blob | null>
 
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
+
+    // التصاميم الجاهزة: نفس إحداثيات READY_LAYOUT اللي الشاشة بترسمها (خط الأساس)
+    if (ready) {
+      const detail = detailTextFor(data)
+      const nameSize = fitSize(name, CERT_W * ready.nameMaxW, ready.nameSize, 26, 0.52)
+      const detailSize = fitSize(detail, CERT_W * ready.detailMaxW, ready.detailSize, 12, 0.5)
+
+      ctx.textBaseline = 'alphabetic'
+      if (name) {
+        ctx.fillStyle = color
+        ctx.font = `700 ${nameSize}px ${NAME_FONT}`
+        ctx.fillText(name, CERT_W / 2, (CERT_H * ready.nameBase) / 100)
+      }
+      if (detail) {
+        ctx.fillStyle = '#1b3a17'
+        ctx.font = `700 ${detailSize}px ${DETAIL_FONT}`
+        ctx.fillText(detail, CERT_W / 2, (CERT_H * ready.detailBase) / 100)
+      }
+      if (date) {
+        ctx.fillStyle = '#6b5a2a'
+        ctx.font = `700 ${ready.dateSize}px ${DETAIL_FONT}`
+        ctx.fillText(date, CERT_W / 2, (CERT_H * ready.dateBase) / 100)
+      }
+      if (seal && lay.sealSize > 0) {
+        const s = lay.sealSize
+        const sx = CERT_W * (1 - pct(lay.sealRight)) - s
+        const sy = CERT_H * (1 - pct(lay.sealBottom)) - s
+        ctx.drawImage(seal, sx, sy, s, s)
+      }
+      return await new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png', 0.95))
+    }
+
     if (name) {
       ctx.fillStyle = color
       ctx.font = `bold ${lay.nameSize}px "Aref Ruqaa", "Amiri", "Traditional Arabic", serif`

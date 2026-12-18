@@ -41,6 +41,92 @@ export type CertLayout = {
   detailsSize?: number
 }
 
+/**
+ * التصاميم الجاهزة الأربعة: كل الإحداثيات هنا خطُّ أساس بالنسبة المئوية من ارتفاع
+ * الشهادة، والشاشة والصورة المحمّلة تقرأ من نفس الأرقام — عشان الاسم يقف على
+ * السطر المنقّط بالظبط في الاتنين، ومفيش خريطة تانية للمسار اللي بيحمّل الصورة.
+ */
+export type ReadyLayout = {
+  /** خط أساس الاسم (على السطر المنقّط) */
+  nameBase: number
+  nameSize: number
+  /** أقصى عرض للاسم كنسبة من عرض الشهادة */
+  nameMaxW: number
+  /** خط أساس سطر المحفوظ/التقدّم وأقصى عرضه */
+  detailBase: number
+  detailSize: number
+  detailMaxW: number
+  /** تاريخ الشهادة */
+  dateBase: number
+  dateSize: number
+}
+
+export const NAME_FONT = "'Cairo', 'Amiri', 'Segoe UI', sans-serif"
+export const DETAIL_FONT = "'Amiri', 'Traditional Arabic', serif"
+
+/** نسبة عرض الحرف من حجم الخط — تُستخدم لتصغير الخط لو النص أطول من المساحة */
+export function fitSize(text: string, maxPx: number, base: number, min: number, emPerChar = 0.53) {
+  const chars = Math.max(1, text.length)
+  const need = chars * emPerChar * base
+  if (need <= maxPx) return base
+  return Math.max(min, Math.floor((maxPx / (chars * emPerChar)) * 10) / 10)
+}
+
+export const READY_LAYOUT: Record<string, ReadyLayout> = {
+  // المحفوظ/التقدّم في الشريط الذهبي الفاضي بين اللوحة وسطري التوقيع والمدير العام،
+  // والتاريخ داخل اللوحة تحت سطر التمنيات، والاسم على السطر المنقّط.
+  ashbal_boys: {
+    nameBase: 59.6,
+    nameSize: 44,
+    nameMaxW: 0.62,
+    detailBase: 88.2,
+    detailSize: 18,
+    detailMaxW: 0.8,
+    dateBase: 82.2,
+    dateSize: 17,
+  },
+  ashbal_girls: {
+    nameBase: 59.6,
+    nameSize: 44,
+    nameMaxW: 0.62,
+    detailBase: 88.2,
+    detailSize: 18,
+    detailMaxW: 0.8,
+    dateBase: 82.2,
+    dateSize: 17,
+  },
+  ashbal_men: {
+    nameBase: 59.6,
+    nameSize: 44,
+    nameMaxW: 0.62,
+    detailBase: 88.2,
+    detailSize: 18,
+    detailMaxW: 0.8,
+    dateBase: 82.2,
+    dateSize: 17,
+  },
+  ashbal_kids: {
+    nameBase: 59.6,
+    nameSize: 44,
+    nameMaxW: 0.62,
+    detailBase: 88.2,
+    detailSize: 18,
+    detailMaxW: 0.8,
+    dateBase: 82.2,
+    dateSize: 17,
+  },
+}
+
+/** سطر المحفوظ/التقدّم كما يُرسم — البنود الموجودة بس، بينها فاصل */
+export function detailTextFor(data: CertificateData) {
+  return [
+    data.memorized?.trim() ? `المحفوظ: ${data.memorized.trim()}` : '',
+    data.progress?.trim() ? `التقدّم: ${data.progress.trim()}` : '',
+  ]
+    .filter(Boolean)
+    .join('  ·  ')
+}
+
 export const LAYOUT: Record<string, CertLayout> = {
   ashbal_green: {
     nameTop: '40%',
@@ -122,17 +208,56 @@ export const LAYOUT: Record<string, CertLayout> = {
     sealRight: '0%',
     sealSize: 0,
   },
-  // التصاميم الجاهزة الأربعة: الاسم على السطر المنقّط، والتاريخ في الشريط الفاضي أسفل
-  // اللوحة (فوق سطري التوقيع والمدير العام)، والمحفوظ/التقدّم في الفراغ بين سطر
-  // التمنيات وحرف اللوحة. الختم مش مرسوم لأن التصميم فيه ختمه.
-  ashbal_boys: { nameTop: '52.3%', nameSize: 42, nameCenter: '56.2%', dateTop: '86.4%', dateSize: 16, detailsTop: '81.7%', detailsSize: 16, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
-  ashbal_kids: { nameTop: '52.3%', nameSize: 42, nameCenter: '56.2%', dateTop: '86.4%', dateSize: 16, detailsTop: '81.7%', detailsSize: 16, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
-  ashbal_men: { nameTop: '52.3%', nameSize: 42, nameCenter: '56.2%', dateTop: '86.4%', dateSize: 16, detailsTop: '81.7%', detailsSize: 16, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
-  ashbal_girls: { nameTop: '52.3%', nameSize: 42, nameCenter: '56.2%', dateTop: '86.4%', dateSize: 16, detailsTop: '81.7%', detailsSize: 16, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
+  // التصاميم الجاهزة الأربعة بتترسم من READY_LAYOUT (تحت) — نفس الإحداثيات للشاشة
+  // وللصورة المحمّلة. الختم مش مرسوم لأن التصميم فيه ختمه.
+  ashbal_boys: { nameTop: '52.3%', nameSize: 44, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
+  ashbal_kids: { nameTop: '52.3%', nameSize: 44, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
+  ashbal_men: { nameTop: '52.3%', nameSize: 44, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
+  ashbal_girls: { nameTop: '52.3%', nameSize: 44, dateBottom: '0%', dateLeft: '0%', dateWidth: '0%', sealBottom: '0%', sealRight: '0%', sealSize: 0 },
+}
+
+const FONTS_HREF =
+  'https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@400;700&family=Cairo:wght@600;700;900&family=Reem+Kufi:wght@500;700&display=swap'
+
+/** الاسم والتاريخ والمحفوظ للتصاميم الجاهزة — نفس أرقام READY_LAYOUT اللي الصورة المحمّلة بتقراها */
+function ReadyText({ data }: { data: CertificateData }) {
+  const lay = READY_LAYOUT[data.template]
+  const color = NAME_COLOR[data.template] || '#12503b'
+  const name = data.studentName?.trim() || ''
+  const date = fmtShortDate(data.issueDate)
+  const detail = detailTextFor(data)
+  const nameSize = fitSize(name, CERT_W * lay.nameMaxW, lay.nameSize, 26, 0.52)
+  const detailSize = fitSize(detail, CERT_W * lay.detailMaxW, lay.detailSize, 12, 0.5)
+
+  return (
+    <svg
+      width={CERT_W}
+      height={CERT_H}
+      viewBox={`0 0 ${CERT_W} ${CERT_H}`}
+      style={{ position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none' }}
+    >
+      {name && (
+        <text x={CERT_W / 2} y={(CERT_H * lay.nameBase) / 100} textAnchor="middle" fill={color} fontFamily={NAME_FONT} fontWeight={700} fontSize={nameSize}>
+          {name}
+        </text>
+      )}
+      {detail && (
+        <text x={CERT_W / 2} y={(CERT_H * lay.detailBase) / 100} textAnchor="middle" fill="#1b3a17" fontFamily={DETAIL_FONT} fontWeight={700} fontSize={detailSize}>
+          {detail}
+        </text>
+      )}
+      {date && (
+        <text x={CERT_W / 2} y={(CERT_H * lay.dateBase) / 100} textAnchor="middle" fill="#6b5a2a" fontFamily={DETAIL_FONT} fontWeight={700} fontSize={lay.dateSize}>
+          {date}
+        </text>
+      )}
+    </svg>
+  )
 }
 
 function OfficialCard({ data }: { data: CertificateData }) {
   const bg = OFFICIAL_BG[data.template]
+  const ready = !!READY_LAYOUT[data.template]
   const nameColor = NAME_COLOR[data.template] || '#6b4208'
   const lay = LAYOUT[data.template] || LAYOUT.ashbal_green
   const name = data.studentName?.trim() || ''
@@ -144,11 +269,7 @@ function OfficialCard({ data }: { data: CertificateData }) {
 
   return (
     <div style={{ width: CERT_W, height: CERT_H, position: 'relative', overflow: 'hidden', direction: 'rtl' }}>
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@400;700&family=Reem+Kufi:wght@500;700&display=swap"
-        precedence="default"
-      />
+      <link rel="stylesheet" href={FONTS_HREF} precedence="default" />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={bg}
@@ -156,7 +277,8 @@ function OfficialCard({ data }: { data: CertificateData }) {
         crossOrigin="anonymous"
         style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'fill' }}
       />
-      {name && (
+      {ready && <ReadyText data={data} />}
+      {!ready && name && (
         <div
           style={{
             position: 'absolute',
@@ -175,7 +297,7 @@ function OfficialCard({ data }: { data: CertificateData }) {
           {name}
         </div>
       )}
-      {details.length > 0 && lay.detailsTop && (
+      {!ready && details.length > 0 && lay.detailsTop && (
         <div
           style={{
             position: 'absolute',
@@ -194,7 +316,7 @@ function OfficialCard({ data }: { data: CertificateData }) {
           {details.join('  ·  ')}
         </div>
       )}
-      {date && lay.dateTop && (
+      {!ready && date && lay.dateTop && (
         <div
           style={{
             position: 'absolute',
@@ -213,7 +335,7 @@ function OfficialCard({ data }: { data: CertificateData }) {
           {date}
         </div>
       )}
-      {date && !lay.dateTop && lay.dateWidth !== '0%' && (
+      {!ready && date && !lay.dateTop && lay.dateWidth !== '0%' && (
         <div
           style={{
             position: 'absolute',
@@ -233,22 +355,22 @@ function OfficialCard({ data }: { data: CertificateData }) {
         </div>
       )}
       {lay.sealSize > 0 && (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={SEAL_URL}
-        alt=""
-        crossOrigin="anonymous"
-        style={{
-          position: 'absolute',
-          bottom: lay.sealBottom,
-          right: lay.sealRight,
-          width: lay.sealSize,
-          height: lay.sealSize,
-          objectFit: 'contain',
-          zIndex: 3,
-          opacity: 0.92,
-        }}
-      />
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={SEAL_URL}
+          alt=""
+          crossOrigin="anonymous"
+          style={{
+            position: 'absolute',
+            bottom: lay.sealBottom,
+            right: lay.sealRight,
+            width: lay.sealSize,
+            height: lay.sealSize,
+            objectFit: 'contain',
+            zIndex: 3,
+            opacity: 0.92,
+          }}
+        />
       )}
     </div>
   )
@@ -362,11 +484,7 @@ function CssCard({ data }: { data: CertificateData }) {
         background: th.bg, fontFamily: 'Amiri, serif', direction: 'rtl', color: th.text,
       }}
     >
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@400;700&family=Reem+Kufi:wght@500;700&display=swap"
-        precedence="default"
-      />
+      <link rel="stylesheet" href={FONTS_HREF} precedence="default" />
       {isNavy && (
         <div
           style={{
