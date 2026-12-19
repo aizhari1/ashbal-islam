@@ -118,10 +118,6 @@ async function renderOfficialCanvas(data: CertificateData): Promise<Blob | null>
     const name = data.studentName?.trim() || ''
     const date = fmtShortDate(data.issueDate)
     const color = NAME_COLOR[data.template] || '#6b4208'
-    const details = [
-      data.memorized?.trim() ? `المحفوظ: ${data.memorized.trim()}` : '',
-      data.progress?.trim() ? `التقدّم: ${data.progress.trim()}` : '',
-    ].filter(Boolean)
 
     // نحمّل الخطوط المطلوبة قبل الرسم، وإلا الاسم بيتطلع بخط تاني في الصورة المحمّلة
     try {
@@ -181,16 +177,25 @@ async function renderOfficialCanvas(data: CertificateData): Promise<Blob | null>
       return await new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png', 0.95))
     }
 
+    // التصاميم المصوّرة: الشاشة بتحط الاسم بـtop والتاريخ بـbottom، والـcanvas بيرسم بخط
+    // الأساس، فبنحوّل نفس الأرقام لخط أساس بنفس مقاسات السطر — عشان المعاينة والملف يتطابقوا.
     if (name) {
+      const F = lay.nameSize
       ctx.fillStyle = color
-      ctx.font = `bold ${lay.nameSize}px "Aref Ruqaa", "Amiri", "Traditional Arabic", serif`
-      ctx.fillText(name, CERT_W / 2, CERT_H * pct(lay.nameCenter || lay.nameTop))
+      ctx.font = `bold ${F}px "Aref Ruqaa", "Amiri", "Traditional Arabic", serif`
+      const m = ctx.measureText(name)
+      const asc = m.fontBoundingBoxAscent ?? F * 0.9
+      const desc = m.fontBoundingBoxDescent ?? F * 0.25
+      const lineBox = F * 1.25
+      const top = CERT_H * pct(lay.nameTop)
+      ctx.fillText(name, CERT_W / 2, top + (lineBox - (asc + desc)) / 2 + asc)
     }
-    if (details.length && lay.detailsTop) {
+    const detailLine = detailTextFor(data)
+    if (detailLine && lay.detailsTop) {
       const size = lay.detailsSize || 18
       ctx.fillStyle = '#1b3a17'
       ctx.font = `bold ${size}px Amiri, "Traditional Arabic", serif`
-      ctx.fillText(details.join('  ·  '), CERT_W / 2, CERT_H * pct(lay.detailsTop) + size * 0.7)
+      ctx.fillText(detailLine, CERT_W / 2, CERT_H * pct(lay.detailsTop) + size * 0.7)
     }
     if (date && lay.dateTop) {
       const size = lay.dateSize || 16
@@ -198,18 +203,31 @@ async function renderOfficialCanvas(data: CertificateData): Promise<Blob | null>
       ctx.font = `bold ${size}px Amiri, serif`
       ctx.fillText(date, CERT_W / 2, CERT_H * pct(lay.dateTop) + size * 0.7)
     } else if (date && pct(lay.dateWidth) > 0) {
+      const F = 22
       const boxW = CERT_W * pct(lay.dateWidth)
       const boxX = CERT_W * pct(lay.dateLeft) + boxW / 2
-      const boxY = CERT_H * (1 - pct(lay.dateBottom))
-      ctx.fillStyle = '#2a2218'
-      ctx.font = 'bold 22px Amiri, serif'
-      ctx.fillText(date, boxX, boxY)
+      ctx.fillStyle = '#2a2210'
+      ctx.font = `bold ${F}px Amiri, serif`
+      try {
+        ctx.letterSpacing = '1px'
+      } catch {}
+      const m = ctx.measureText(date)
+      const asc = m.fontBoundingBoxAscent ?? F * 0.8
+      const desc = m.fontBoundingBoxDescent ?? F * 0.2
+      const lineBox = F * 1.5
+      const boxBottom = CERT_H * (1 - pct(lay.dateBottom))
+      ctx.fillText(date, boxX, boxBottom - (lineBox - (asc + desc)) / 2 - desc)
+      try {
+        ctx.letterSpacing = '0px'
+      } catch {}
     }
     if (seal && lay.sealSize > 0) {
       const s = lay.sealSize
       const sx = CERT_W * (1 - pct(lay.sealRight)) - s
       const sy = CERT_H * (1 - pct(lay.sealBottom)) - s
+      ctx.globalAlpha = 0.92
       ctx.drawImage(seal, sx, sy, s, s)
+      ctx.globalAlpha = 1
     }
 
     return await new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png', 0.95))

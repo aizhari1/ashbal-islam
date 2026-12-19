@@ -145,7 +145,9 @@ export function detailTextFor(data: CertificateData) {
     data.progress?.trim() ? `التقدّم: ${data.progress.trim()}` : '',
   ]
     .filter(Boolean)
-    .join('  ·  ')
+    // فاصل بمسافة واحدة: الـSVG على الشاشة بيضغط المسافات المتكررة والـcanvas مش بيضغطها،
+    // فالمسافة الواحدة هي اللي تطلع نفس العرض في المعاينة وفي الملف المحمّل
+    .join(' · ')
 }
 
 export const LAYOUT: Record<string, CertLayout> = {
@@ -322,11 +324,12 @@ function OfficialCard({ data }: { data: CertificateData }) {
             left: '10%',
             right: '10%',
             textAlign: 'center',
-            fontFamily: "'Aref Ruqaa', 'Reem Kufi', serif",
+            fontFamily: "'Aref Ruqaa', 'Amiri', 'Traditional Arabic', serif",
             fontWeight: 700,
             fontSize: lay.nameSize,
             color: nameColor,
             lineHeight: 1.25,
+            whiteSpace: 'nowrap',
             zIndex: 2,
           }}
         >
@@ -383,6 +386,7 @@ function OfficialCard({ data }: { data: CertificateData }) {
             fontSize: 22,
             fontWeight: 700,
             color: '#2a2210',
+            lineHeight: 1.5,
             zIndex: 2,
             letterSpacing: 1,
           }}
