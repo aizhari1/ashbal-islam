@@ -7,12 +7,13 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-/** تذكير المعلمين بالحصص — كل ساعة */
+/** تذكير المعلمين بالحصص — بينده من مجدول خارجي كل 5 دقايق (cron-job.org) */
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET
   const auth = req.headers.get('authorization')
   const q = req.nextUrl.searchParams.get('secret')
-  if (secret && auth !== `Bearer ${secret}` && q !== secret) {
+  // مفيش سر مضبوط = مفيش تنفيذ (مش مفتوح للكل)
+  if (!secret || (auth !== `Bearer ${secret}` && q !== secret)) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   }
 

@@ -104,3 +104,20 @@ export async function runTeacherRemindersNow() {
     return { error: e?.message || String(e) }
   }
 }
+
+/** تنبيه تجريبي — بيتبعت للجهاز فعليًا عشان نقول «مفعّلة» على الحقيقة */
+export async function sendTestPush() {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { error: 'غير مصرح' }
+  const { sendPushToUser } = await import('@/lib/push')
+  const r = await sendPushToUser(user.id, {
+    title: 'أشبال الإسلام',
+    body: 'الإشعارات شغّالة ✓ — ده تنبيه تجريبي',
+    url: '/admin',
+  })
+  if ((r as any).skipped) return { error: 'مفاتيح VAPID مش مضبوطة على السيرفر' }
+  return { sent: (r as any).sent || 0 }
+}

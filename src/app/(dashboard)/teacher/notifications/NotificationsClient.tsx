@@ -1,5 +1,6 @@
 'use client'
 
+import { enableBrowserPush } from '@/lib/push-client'
 import { useState, useTransition } from 'react'
 import {
   markAllNotificationsRead,
@@ -28,40 +29,23 @@ export function NotificationsClient({
   const [unread, setUnread] = useState(initialUnread)
   const [pending, start] = useTransition()
   const [msg, setMsg] = useState('')
+  const [ok, setOk] = useState(false)
 
-  async function enablePush() {
-    if (!('Notification' in window)) {
-      setMsg('المتصفح لا يدعم الإشعارات')
-      return
-    }
-    const perm = await Notification.requestPermission()
-    if (perm !== 'granted') {
-      setMsg('ارفض الإذن — فعّله من إعدادات المتصفح')
-      return
-    }
-    setMsg('تم تفعيل تنبيهات المتصفح ✓')
+async function enablePush() {
+    setMsg('... جارٍ التفعيل')
     try {
-      if ('serviceWorker' in navigator) {
-        const reg = await navigator.serviceWorker.ready
-        const vapid = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
-        if (vapid && reg.pushManager) {
-          const padding = '='.repeat((4 - (vapid.length % 4)) % 4)
-          const base64 = (vapid + padding).replace(/-/g, '+').replace(/_/g, '/')
-          const raw = atob(base64)
-          const key = new Uint8Array(raw.length)
-          for (let i = 0; i < raw.length; ++i) key[i] = raw.charCodeAt(i)
-          const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
-          const json = sub.toJSON()
-          if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
-            await savePushSubscription({
-              endpoint: json.endpoint,
-              keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
-            })
-          }
+      const r = await enableBrowserPush()
+      setOk(r.ok)
+      setMsg(r.message)
+      if (r.ok) {
+        try {
+          new Notification('أشبال الإسلام', { body: 'الإشعارات شغّالة ✓', icon: '/icons/icon-192.png', dir: 'rtl' })
+        } catch {
+          /* ignore */
         }
       }
-    } catch {
-      /* optional */
+    } catch (e: any) {
+      setMsg(e?.message || 'تعذر تفعيل الإشعارات')
     }
   }
 

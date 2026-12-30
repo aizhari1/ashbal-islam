@@ -1,5 +1,6 @@
 'use client'
 
+import { enableBrowserPush } from '@/lib/push-client'
 import { useCallback, useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { LogoutButton } from '@/components/LogoutButton'
@@ -102,51 +103,21 @@ export function SettingsPanel({ backHref }: { backHref: string }) {
     applyTheme(m)
   }
 
-  async function enablePush() {
-    setPushMsg('')
+async function enablePush() {
+    setPushMsg('... جارٍ التفعيل')
     try {
-      const webView = isAndroidWebView()
-      if (!('Notification' in window)) {
-        setPushMsg(
-          webView
-            ? 'في تطبيق الأندرويد: الإشعارات الداخلية من الجرس شغّالة. للإشعارات الخارجية افتح الموقع من Chrome واضغط «إضافة إلى الشاشة الرئيسية»، أو اسمح بالإشعارات من إعدادات الهاتف → أشبال.'
-            : 'المتصفح لا يدعم الإشعارات — جرّب Chrome'
-        )
-        return
-      }
-      const perm = await Notification.requestPermission()
-      if (perm !== 'granted') {
-        setPushMsg(
-          webView
-            ? 'الأندرويد رفض الإذن — من إعدادات الهاتف → تطبيقات → أشبال → إشعارات → السماح'
-            : 'تم رفض الإذن — فعّله من إعدادات المتصفح'
-        )
-        return
-      }
-      setPushOk(true)
-      setPushMsg('تم تفعيل تنبيهات المتصفح')
-      if ('serviceWorker' in navigator) {
-        const reg = await navigator.serviceWorker.ready
-        const vapid = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
-        if (vapid && reg.pushManager) {
-          const sub = await reg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: vapidToUint8(vapid),
-          })
-          const json = sub.toJSON()
-          if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
-            const r = await savePushSubscription({
-              endpoint: json.endpoint,
-              keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
-            })
-            if (r?.error) setPushMsg(r.error)
-            else setPushMsg('تم تفعيل إشعارات الجهاز ✓')
-          }
-        } else if (webView) {
-          setPushMsg('الإذن اتمنح — الإشعارات الداخلية من الجرس شغّالة')
+      const r = await enableBrowserPush()
+      setPushOk(r.ok)
+      setPushMsg(r.message)
+      if (r.ok) {
+        try {
+          new Notification('أشبال الإسلام', { body: 'الإشعارات شغّالة ✓', icon: '/icons/icon-192.png', dir: 'rtl' })
+        } catch {
+          /* ignore */
         }
       }
     } catch (e: any) {
+      setPushOk(false)
       setPushMsg(e?.message || 'تعذر تفعيل الإشعارات')
     }
   }

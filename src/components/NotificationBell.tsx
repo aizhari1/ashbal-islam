@@ -1,5 +1,6 @@
 'use client'
 
+import { enableBrowserPush } from '@/lib/push-client'
 import { useCallback, useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
 import {
@@ -90,53 +91,22 @@ export function NotificationBell({ hrefAll = '/teacher/notifications' }: { hrefA
     }
   }, [items])
 
-  async function enablePush() {
-    setPushMsg('')
-    if (!('Notification' in window)) {
-      setPushMsg('المتصفح لا يدعم الإشعارات')
-      return
-    }
-    const perm = await Notification.requestPermission()
-    if (perm !== 'granted') {
-      setPushMsg('تم رفض الإذن — فعّله من إعدادات المتصفح')
-      return
-    }
-    setPushOk(true)
-    setPushMsg('تم تفعيل تنبيهات المتصفح ✓')
+async function enablePush() {
+    setPushMsg('... جارٍ التفعيل')
     try {
-      if ('serviceWorker' in navigator) {
-        const reg = await navigator.serviceWorker.ready
-        const vapid = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
-        if (vapid && reg.pushManager) {
-          const padding = '='.repeat((4 - (vapid.length % 4)) % 4)
-          const base64 = (vapid + padding).replace(/-/g, '+').replace(/_/g, '/')
-          const raw = atob(base64)
-          const out = new Uint8Array(raw.length)
-          for (let i = 0; i < raw.length; ++i) out[i] = raw.charCodeAt(i)
-          const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: out })
-          const json = sub.toJSON()
-          if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
-            await savePushSubscription({
-              endpoint: json.endpoint,
-              keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
-            })
-          }
+      const r = await enableBrowserPush()
+      setPushOk(r.ok)
+      setPushMsg(r.message)
+      if (r.ok) {
+        try {
+          new Notification('أشبال الإسلام', { body: 'الإشعارات شغّالة ✓', icon: '/icons/icon-192.png', dir: 'rtl' })
+        } catch {
+          /* ignore */
         }
       }
-    } catch {
-      /* optional */
-    }
-    const u = items.find((i) => !i.read_at)
-    try {
-      if (u) new Notification(u.title, { body: u.body, icon: '/icons/icon-192.png', dir: 'rtl' })
-      else
-        new Notification('إشعارات أشبال الإسلام', {
-          body: 'هتوصلك تنبيهات لو فاتتك حصة أو عندك جدول اليوم',
-          icon: '/icons/icon-192.png',
-          dir: 'rtl',
-        })
-    } catch {
-      /* ignore */
+    } catch (e: any) {
+      setPushOk(false)
+      setPushMsg(e?.message || 'تعذر تفعيل الإشعارات')
     }
   }
 
