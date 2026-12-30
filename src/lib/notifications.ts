@@ -189,8 +189,8 @@ export async function generateTeacherSessionReminders() {
       const start = parseTimeToMinutes(e.start_time)
       if (start == null) continue
       const studentName = e.students?.name || 'طالب'
-      // قبل الحصة بـ 15 دقيقة
-      if (minutesOfDay >= start - 15 && minutesOfDay < start - 5) {
+      // قبل الحصة بـ 20 دقيقة (نافذة 20→5 دقايق عشان لو الجدولة الخارجية فاتت دورة)
+      if (minutesOfDay >= start - 20 && minutesOfDay < start - 5) {
         await createNotification({
           userId: profileId,
           kind: 'before_session',
