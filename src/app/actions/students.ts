@@ -114,8 +114,71 @@ export async function addStudent(formData: FormData) {
     details: { name, code, join_date, package: pkgInfo?.name ?? null, teacher_session_rate: teacherRate },
   })
 
+  // المواعيد: التجريبي بياخد موعد واحد بتاريخ محدد، والمشترك بياخد أيام الأسبوع
+  const appt = await createAppointments({
+    studentId: data.id,
+    teacherId: (row.teacher_id as string) || null,
+    duration: duration,
+    isTrial: String(row.status) === 'تجريبي',
+    date: String(formData.get('appt_date') || ''),
+    time: String(formData.get('appt_time') || ''),
+    days: String(formData.get('appt_days') || ''),
+  })
+
   revalidatePath('/admin/students')
-  return { success: true, data }
+  revalidatePath('/admin/fixed-schedule')
+  revalidatePath('/teacher/schedule')
+  revalidatePath('/admin/today')
+  return { success: true, data, appointments: appt.count, appointmentError: appt.error }
+}
+
+/** بيكتب مواعيد الطالب في جدول المواعيد عشان تظهر للمعلم وللجدول اليومي */
+async function createAppointments(o: {
+  studentId: string
+  teacherId: string | null
+  duration: number
+  isTrial: boolean
+  date: string
+  time: string
+  days: string
+}): Promise<{ count: number; error?: string }> {
+  const time = /^\d{2}:\d{2}$/.test(o.time) ? o.time : ''
+  if (!time || !o.teacherId) return { count: 0 }
+
+  const sb = serviceClient()
+  const rows: Record<string, unknown>[] = []
+  if (o.isTrial) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(o.date)) return { count: 0 }
+    rows.push({
+      student_id: o.studentId,
+      teacher_id: o.teacherId,
+      session_date: o.date,
+      start_time: time,
+      duration_minutes: o.duration || 30,
+      status: 'مجدول',
+      notes: 'حصة تجريبية',
+    })
+  } else {
+    const days = [...new Set(o.days.split(',').map((d) => Number(d)).filter((d) => d >= 0 && d <= 6))]
+    if (!days.length) return { count: 0 }
+    for (const day_of_week of days) {
+      rows.push({
+        student_id: o.studentId,
+        teacher_id: o.teacherId,
+        day_of_week,
+        start_time: time,
+        duration_minutes: o.duration || 30,
+        status: 'مجدول',
+      })
+    }
+  }
+
+  let { error } = await sb.from('schedule_entries').insert(rows)
+  if (error && /meeting_url/.test(error.message || '')) {
+    ;({ error } = await sb.from('schedule_entries').insert(rows))
+  }
+  if (error) return { count: 0, error: error.message }
+  return { count: rows.length }
 }
 
 export async function updateStudentStatus(studentId: string, status: string) {

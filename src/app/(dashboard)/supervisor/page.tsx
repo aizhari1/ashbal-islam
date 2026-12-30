@@ -25,7 +25,6 @@ export default async function SupervisorDashboard() {
   // قائمة موحّدة مع الإدارة: التقييم/الحضور/غياب المعلم من صفحة «حلقات اليوم» فقط
   const menu = [
     { href: '/admin/today', icon: 'today', title: 'الحلقات والمواعيد', desc: 'تقييم حصة · حضور · غياب معلم' },
-    { href: '/supervisor/student-hub', icon: 'manage_search', title: 'بحث طالب وإجراء', desc: 'تقييم · حضور · نقل' },
     { href: '/supervisor/payment', icon: 'credit_card', title: 'تسجيل اشتراك', desc: 'إنستا · فودافون · بنكي' },
     { href: '/admin/students', icon: 'groups', title: 'إدارة شؤون الطلاب', desc: 'كل الطلاب · الحالة · التعديل' },
     { href: '/admin/students/new', icon: 'person_add', title: 'إضافة طالب', desc: 'جديد أو تجريبي' },

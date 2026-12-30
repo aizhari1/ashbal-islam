@@ -31,48 +31,49 @@ export async function markReminded(formData: FormData) {
   return { success: true }
 }
 
-export async function saveContactStatus(formData: FormData) {
+/**
+ * شيل صف واحد من قائمة «محتاجين تذكير» — الصف المختار بس.
+ * بنسجّل تاريخ الاستحقاق اللي اتشال عليه، فلو الطالب دفع تاني وبقى له استحقاق
+ * جديد بتاريخ مختلف بيرجع يظهر لوحده.
+ */
+export async function clearReminder(formData: FormData) {
   const auth = await requireStaff()
   if (!auth.ok) return { error: auth.error || 'للإدارة والإشراف فقط' }
 
   const studentId = String(formData.get('student_id') || '')
-  const code = String(formData.get('code') || '')
+  const dueDate = String(formData.get('due_date') || '')
   const studentName = String(formData.get('student_name') || '')
-  const status = String(formData.get('status') || '')
-  if (!studentId || !status) return { error: 'بيانات ناقصة' }
+  const code = String(formData.get('code') || '')
+  if (!studentId) return { error: 'معرّف ناقص' }
 
   const supabase = await createClient()
-  const user = { id: auth.userId! }
-  const { data: profile } = await supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle()
-
   await supabase.from('activity_log').insert({
-    actor_id: user?.id,
-    action: 'contact_status',
+    actor_id: auth.userId,
+    action: 'reminder_cleared',
     entity_type: 'student',
     entity_id: studentId,
-    details: {
-      code,
-      student_name: studentName,
-      status,
-      actor: profile?.full_name || '',
-      at: new Date().toISOString(),
-    },
+    details: { due_date: dueDate, student_name: studentName, code, at: new Date().toISOString() },
   })
   revalidatePath('/admin/finance')
   return { success: true }
 }
 
-/** تصفير قائمة «محتاجين تذكير بالدفع»: يخفي اللي استحقاقهم قبل اليوم، ويظهر فقط اللي يكمّل باقته بعد كده */
-export async function resetDueList() {
+/** رجّع الصف للقائمة (يمسح علامة الشيل بس، مش بيمسح أي تذكير أو دفعة) */
+export async function restoreReminder(formData: FormData) {
   const auth = await requireStaff()
   if (!auth.ok) return { error: auth.error || 'للإدارة والإشراف فقط' }
+
+  const studentId = String(formData.get('student_id') || '')
+  if (!studentId) return { error: 'معرّف ناقص' }
+
   const { serviceClient } = await import('@/lib/supabase/service')
-  const { cairoToday } = await import('@/lib/student-tenure')
-  const today = cairoToday()
   const { error } = await serviceClient()
-    .from('settings')
-    .upsert({ key: 'due_list_reset_at', value: today, updated_at: new Date().toISOString() }, { onConflict: 'key' })
+    .from('activity_log')
+    .delete()
+    .eq('action', 'reminder_cleared')
+    .eq('entity_id', studentId)
   if (error) return { error: error.message }
+
   revalidatePath('/admin/finance')
   return { success: true }
 }

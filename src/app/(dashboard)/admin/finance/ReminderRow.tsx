@@ -1,7 +1,7 @@
 'use client'
 
 import { useTransition, useState } from 'react'
-import { markReminded, saveContactStatus } from '@/app/actions/reminders'
+import { markReminded, clearReminder, restoreReminder } from '@/app/actions/reminders'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 
@@ -15,18 +15,14 @@ type Student = {
   due_date: string
   teacher: string
   reminded_at: string
-  contact_status: string
   wa: string
   reason?: string
   status?: string
 }
 
-const STATUSES = ['لم يتم الاتصال', 'تم الاتصال', 'لا يرد', 'طلب التأجيل', 'اشترك', 'أخرى']
-
-export function ReminderRow({ student: s }: { student: Student }) {
+export function ReminderRow({ student: s, cleared = false }: { student: Student; cleared?: boolean }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
-  const [status, setStatus] = useState(s.contact_status)
   const [msg, setMsg] = useState('')
 
   function onRemind() {
@@ -42,15 +38,15 @@ export function ReminderRow({ student: s }: { student: Student }) {
     })
   }
 
-  function onSaveStatus() {
+  function onClear() {
     startTransition(async () => {
       const fd = new FormData()
       fd.set('student_id', s.id)
       fd.set('student_name', s.name)
       fd.set('code', s.code)
-      fd.set('status', status)
-      await saveContactStatus(fd)
-      setMsg('تم حفظ حالة التواصل')
+      fd.set('due_date', s.due_date || '')
+      const r: any = cleared ? await restoreReminder(fd) : await clearReminder(fd)
+      if (r?.error) return setMsg(r.error)
       router.refresh()
     })
   }
@@ -86,14 +82,15 @@ export function ReminderRow({ student: s }: { student: Student }) {
         <p className="text-[11px] mb-2" style={{ color: '#176b52' }}>{s.reason}</p>
       )}
 
-      <div className="grid grid-cols-2 gap-2 text-[11px] mb-3" style={{ color: '#6f7974' }}>
-        <div>
-          <span>تاريخ الاستحقاق: </span>
-          <b style={{ color: '#3f4944' }}>{s.due_date || '—'}</b>
+      {/* التاريخان بياخدوا المساحة كلها — تاريخ الاستحقاق وآخر تذكير هم أهم حاجة في الصف */}
+      <div className="grid grid-cols-2 gap-2 mb-3">
+        <div className="rounded-xl px-3 py-2" style={{ background: '#f4fbf7', border: '1px solid #cde8dc' }}>
+          <p className="text-[10px] font-bold" style={{ color: '#6f7974' }}>تاريخ الاستحقاق</p>
+          <p className="text-[14px] font-bold" style={{ color: '#111e1a' }} dir="ltr">{s.due_date || '—'}</p>
         </div>
-        <div>
-          <span>آخر تذكير: </span>
-          <b style={{ color: '#3f4944' }}>{s.reminded_at || '—'}</b>
+        <div className="rounded-xl px-3 py-2" style={{ background: '#f4fbf7', border: '1px solid #cde8dc' }}>
+          <p className="text-[10px] font-bold" style={{ color: '#6f7974' }}>آخر تذكير</p>
+          <p className="text-[14px] font-bold" style={{ color: '#111e1a' }} dir="ltr">{s.reminded_at || '—'}</p>
         </div>
       </div>
 
@@ -122,20 +119,21 @@ export function ReminderRow({ student: s }: { student: Student }) {
         >
           ذكّر
         </button>
-      </div>
 
-      <div className="flex gap-2 mt-3 items-center">
-        <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          className="input text-[12px] flex-1 py-2"
+        {/* الحذف بقى للصف نفسه — مش للقائمة كلها */}
+        <button
+          type="button"
+          onClick={onClear}
+          disabled={isPending}
+          className="inline-flex items-center gap-1 px-4 py-1.5 rounded-full text-[13px] font-bold"
+          style={
+            cleared
+              ? { background: '#fff', color: '#755b1b', border: '2px solid #e8b84a' }
+              : { background: '#176b52', color: '#fff' }
+          }
         >
-          {STATUSES.map((st) => (
-            <option key={st} value={st}>{st}</option>
-          ))}
-        </select>
-        <button type="button" onClick={onSaveStatus} disabled={isPending} className="btn-primary px-3 py-2 text-[12px]">
-          حفظ
+          <span className="material-symbols-outlined text-[16px]">{cleared ? 'undo' : 'check'}</span>
+          {cleared ? 'إرجاع' : 'تم'}
         </button>
       </div>
       {msg && <p className="text-[11px] mt-2" style={{ color: '#176b52' }}>{msg}</p>}

@@ -43,6 +43,10 @@ export default function NewStudentPage() {
     currency: 'EGP',
     status: 'نشط',
     package_id: '',
+    // مواعيد الطالب — التجريبي موعد واحد بتاريخ، والمشترك أيام أسبوعية
+    appt_date: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }),
+    appt_time: '',
+    appt_days: '',
   })
 
   const isTrial = kind === 'trial'
@@ -109,6 +113,14 @@ export default function NewStudentPage() {
     setForm((f) => ({ ...f, [k]: v }))
   }
 
+  const DAY_NAMES = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
+  const pickedDays = form.appt_days ? form.appt_days.split(',').filter(Boolean) : []
+  function toggleDay(d: string) {
+    const has = pickedDays.includes(d)
+    const next = has ? pickedDays.filter((x) => x !== d) : [...pickedDays, d]
+    set('appt_days', next.sort().join(','))
+  }
+
   function next() {
     if (step === 1 && !form.name.trim()) {
       setError('الاسم مطلوب')
@@ -132,6 +144,14 @@ export default function NewStudentPage() {
       setError('اكتب سعر الحصة على ولي الأمر أو اختَر باقة')
       return
     }
+    if (isTrial && (!form.appt_date || !form.appt_time)) {
+      setError('حدّد موعد الحصة التجريبية: التاريخ والساعة — عشان تظهر للمعلم')
+      return
+    }
+    if (!isTrial && form.appt_time && !pickedDays.length) {
+      setError('اختَر يوم واحد على الأقل للحصة، أو سيب الساعة فاضية')
+      return
+    }
     const fd = new FormData()
     const payload = {
       ...form,
@@ -142,6 +162,7 @@ export default function NewStudentPage() {
     startTransition(async () => {
       const res = await addStudent(fd)
       if (res.error) setError(res.error)
+      else if ((res as any).data?.id) router.push(`/admin/students/${(res as any).data.id}`)
       else router.push('/admin/students')
     })
   }
@@ -451,6 +472,65 @@ export default function NewStudentPage() {
               </select>
             )}
 
+            <div className="bg-white rounded-2xl p-4 space-y-2">
+              <p className="text-[13px] font-bold" style={{ color: '#176b52' }}>
+                {isTrial ? 'موعد الحصة التجريبية *' : 'مواعيد الحصص'}
+              </p>
+              {isTrial ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[12px] text-[#6f7974] block mb-1">التاريخ</label>
+                    <input
+                      type="date"
+                      value={form.appt_date}
+                      onChange={(e) => set('appt_date', e.target.value)}
+                      className="w-full bg-white border border-[#e5efe8] rounded-xl px-4 py-3 text-[14px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[12px] text-[#6f7974] block mb-1">الساعة</label>
+                    <input
+                      type="time"
+                      value={form.appt_time}
+                      onChange={(e) => set('appt_time', e.target.value)}
+                      className="w-full bg-white border border-[#e5efe8] rounded-xl px-4 py-3 text-[14px]"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <p className="text-[11px]" style={{ color: '#6f7974' }}>
+                    اختَر أيام الحصة الأسبوعية (تقدر تختار أكتر من يوم) والساعة — بتظهر في الجدول وعند المعلم.
+                  </p>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {DAY_NAMES.map((d, i) => {
+                      const on = pickedDays.includes(String(i))
+                      return (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => toggleDay(String(i))}
+                          className="rounded-xl py-2 text-[12px] font-bold"
+                          style={{ background: on ? '#176b52' : '#f4fbf7', color: on ? '#fff' : '#3f4944' }}
+                        >
+                          {d}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <div>
+                    <label className="text-[12px] text-[#6f7974] block mb-1">الساعة</label>
+                    <input
+                      type="time"
+                      value={form.appt_time}
+                      onChange={(e) => set('appt_time', e.target.value)}
+                      className="w-full bg-white border border-[#e5efe8] rounded-xl px-4 py-3 text-[14px]"
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+
             <div className="bg-white rounded-2xl p-4 text-[13px] space-y-1">
               <p>
                 <b>الاسم:</b> {form.name}
@@ -466,6 +546,16 @@ export default function NewStudentPage() {
               </p>
               <p>
                 <b>سعر المعلم:</b> {form.teacher_session_rate || '—'} {form.currency}
+              </p>
+              <p>
+                <b>{isTrial ? 'موعد التجربة:' : 'المواعيد:'}</b>{' '}
+                {isTrial
+                  ? form.appt_date && form.appt_time
+                    ? `${form.appt_date} · ${form.appt_time}`
+                    : '— لم يُحدَّد —'
+                  : pickedDays.length && form.appt_time
+                    ? pickedDays.map((d) => DAY_NAMES[Number(d)]).join(' · ') + ` · ${form.appt_time}`
+                    : '— لم تُحدَّد (تقدر تضيفها من المواعيد الثابتة) —'}
               </p>
             </div>
           </div>

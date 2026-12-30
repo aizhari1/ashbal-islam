@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { ReminderRow } from './ReminderRow'
 import { computeAndSyncDues } from '@/lib/dues-engine'
 import { serviceClient } from '@/lib/supabase/service'
-import ResetDueButton from './ResetDueButton'
 import { waLink } from '@/lib/whatsapp'
 
 const DUE_MSG = `السلام عليكم ورحمة الله وبركاته 🌷
@@ -14,7 +13,24 @@ const DUE_MSG = `السلام عليكم ورحمة الله وبركاته 🌷
 جزاكم الله خيرًا ✨
 أكاديمية أشبال الإسلام`
 
-export default async function FinanceReminderPage() {
+/** تاريخ الاستحقاق الأحدث الأول — اللي خلّص باقته قريب يبان فوق */
+const byDueDateDesc = (a: { due_date: string }, b: { due_date: string }) => {
+  const da = String(a.due_date || '')
+  const db = String(b.due_date || '')
+  if (!da && !db) return 0
+  if (!da) return 1
+  if (!db) return -1
+  return da < db ? 1 : da > db ? -1 : 0
+}
+
+export default async function FinanceReminderPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ hidden?: string }>
+}) {
+  const sp = await searchParams
+  const showHidden = sp.hidden === '1'
+
   const supabase = await createClient()
   const {
     data: { user },
@@ -41,26 +57,32 @@ export default async function FinanceReminderPage() {
     .eq('action', 'payment_reminder')
     .order('created_at', { ascending: false })
     .limit(300)
-  const { data: contacts } = await supabase
+
+  // علامات «تم» — لكل طالب آخر تاريخ استحقاق اتشال عليه
+  const { data: clearedRows } = await supabase
     .from('activity_log')
-    .select('entity_id, details')
-    .eq('action', 'contact_status')
+    .select('entity_id, details, created_at')
+    .eq('action', 'reminder_cleared')
     .order('created_at', { ascending: false })
-    .limit(300)
+    .limit(500)
 
   const lastReminder: Record<string, string> = {}
   for (const r of reminders ?? []) {
     if (r.entity_id && !lastReminder[r.entity_id]) lastReminder[r.entity_id] = r.created_at?.slice(0, 10) || ''
   }
-  const lastContact: Record<string, string> = {}
-  for (const c of contacts ?? []) {
-    if (c.entity_id && !lastContact[c.entity_id])
-      lastContact[c.entity_id] = String((c.details as any)?.status || 'لم يتم الاتصال')
+  const clearedAt: Record<string, string> = {}
+  for (const c of clearedRows ?? []) {
+    if (c.entity_id && !clearedAt[c.entity_id]) clearedAt[c.entity_id] = String((c.details as any)?.due_date || '')
   }
+  const isCleared = (s: { id: string; due_date: string }) =>
+    clearedAt[s.id] !== undefined && clearedAt[s.id] === String(s.due_date || '')
+
+  const shown = dueList.filter((s) => (showHidden ? isCleared(s) : !isCleared(s)))
+  const hiddenCount = dueList.filter((s) => isCleared(s)).length
 
   // اللي وقفوا أو انسحبوا وعليهم مستحق — كانوا بيتشالوا من القائمة قبل كده
-  const stopped = dueList.filter((s) => s.status !== 'نشط' && s.status !== 'active')
-  const actives = dueList.filter((s) => s.status === 'نشط' || s.status === 'active')
+  const stopped = shown.filter((s) => s.status !== 'نشط' && s.status !== 'active').sort(byDueDateDesc)
+  const actives = shown.filter((s) => s.status === 'نشط' || s.status === 'active').sort(byDueDateDesc)
   // مجموعتين: النشطين، واللي وقفوا/انسحبوا وعليهم مستحق (كانوا مختفيين خالص قبل كده)
   const activeTotal = actives.reduce((a, r) => a + r.outstanding, 0)
   const stoppedTotal = stopped.reduce((a, r) => a + r.outstanding, 0)
@@ -99,11 +121,23 @@ export default async function FinanceReminderPage() {
           يظهر الطالب بعد خلص حصص باقته بعد آخر دفعة، حتى لو حالته «موقوف» أو «منسحب» وعليه فلوس.
           أول ما تتسجّل دفعة (من الإدارة أو الإشراف) بيتشال من القائمة عند الطرفين معًا.
           إجمالي «مستحق» في اللوحة بيحسب النشطين بس — مبلغ الموقوفين بيتعرض في سطره لوحده ومش داخل الإجمالي.
+          الأحدث في تاريخ الاستحقاق فوق، وكل صف ليه زرار «تم» بيشيله هو بس.
         </div>
       </div>
 
-      <div className="px-3 mb-3">
-        <ResetDueButton />
+      <div className="px-3 mb-3 flex items-center justify-between gap-2">
+        <Link
+          href={showHidden ? '/admin/finance' : '/admin/finance?hidden=1'}
+          className="text-[12px] font-bold px-3 py-2 rounded-xl bg-white"
+          style={{ color: showHidden ? '#176b52' : '#755b1b', border: '1px solid #e5efe8' }}
+        >
+          {showHidden ? '→ رجوع للقائمة' : `اللي اتشالوا (${hiddenCount})`}
+        </Link>
+        {showHidden && (
+          <p className="text-[11px]" style={{ color: '#6f7974' }}>
+            دول اللي اتعلّم عليهم «تم» — اضغط «إرجاع» يرجع للقائمة
+          </p>
+        )}
       </div>
 
       <main className="px-3 space-y-3">
@@ -129,6 +163,7 @@ export default async function FinanceReminderPage() {
             {g.rows.map((s) => (
           <ReminderRow
             key={s.id}
+            cleared={showHidden}
             student={{
               id: s.id,
               code: s.code,
@@ -139,7 +174,6 @@ export default async function FinanceReminderPage() {
               due_date: s.due_date,
               teacher: s.teacher_name,
               reminded_at: lastReminder[s.id] || '',
-              contact_status: lastContact[s.id] || 'لم يتم الاتصال',
               wa: waLink(s.phone, DUE_MSG),
               reason: s.reason,
               status: s.status,
@@ -148,9 +182,9 @@ export default async function FinanceReminderPage() {
             ))}
           </div>
         ))}
-        {dueList.length === 0 && (
+        {shown.length === 0 && (
           <p className="text-center text-[13px] py-10" style={{ color: '#6f7974' }}>
-            مفيش طلاب محتاجين تذكير حالياً
+            {showHidden ? 'مفيش صفوف اتشالت' : 'مفيش طلاب محتاجين تذكير حالياً'}
           </p>
         )}
       </main>

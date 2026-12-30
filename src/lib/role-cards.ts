@@ -17,7 +17,6 @@ export const ROLE_CATALOG: Record<CardRole, CardMeta[]> = {
     { href: '/teacher/notifications', title: 'الإشعارات' },
   ],
   supervisor: [
-    { href: '/supervisor/student-hub', title: 'بحث طالب وإجراء' },
     { href: '/admin/certificates', title: 'شهادات التقدير' },
     { href: '/admin/today', title: 'الحلقات والمواعيد' },
     { href: '/supervisor/payment', title: 'تسجيل اشتراك (دفعة)' },
@@ -30,7 +29,6 @@ export const ROLE_CATALOG: Record<CardRole, CardMeta[]> = {
     { href: '/admin/evaluations', title: 'تقييمات أولياء الأمور' },
   ],
   admin: [
-    { href: '/admin/student-hub', title: 'بحث طالب وإجراء' },
     { href: '/admin/income', title: 'التحليلات المالية' },
     { href: '/admin/session-settle', title: 'حصص المعلم عند طالب' },
     { href: '/admin/payroll', title: 'مسير الرواتب' },

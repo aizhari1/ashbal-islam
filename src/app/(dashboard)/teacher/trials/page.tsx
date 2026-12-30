@@ -21,6 +21,19 @@ export default async function TeacherTrialsPage() {
     const { data: reports } = ids.length
       ? await sb.from('activity_log').select('entity_id, details, created_at').eq('action', 'trial_report').in('entity_id', ids)
       : { data: [] as any[] }
+    // موعد الحصة التجريبية — من جدول المواعيد (تاريخ محدد أو يوم أسبوعي)
+    const { data: appts } = ids.length
+      ? await sb.from('schedule_entries').select('student_id, session_date, day_of_week, start_time').in('student_id', ids)
+      : { data: [] as any[] }
+    const DAY_NAMES = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
+    const apptOf = new Map<string, string>()
+    for (const a of appts || []) {
+      const time = String(a.start_time || '').slice(0, 5)
+      const label = a.session_date
+        ? `${String(a.session_date).slice(0, 10)} · ${time}`
+        : `${DAY_NAMES[Number(a.day_of_week)] || ''} · ${time}`
+      if (a.student_id && !apptOf.has(a.student_id)) apptOf.set(a.student_id, label)
+    }
     const byStudent = new Map((reports || []).map((r: any) => [r.entity_id, r]))
     for (const t of trials || []) (byStudent.has(t.id) ? done : pending).push({ ...t, report: byStudent.get(t.id) })
 
@@ -44,6 +57,11 @@ export default async function TeacherTrialsPage() {
           <div key={t.id} className="card p-3">
             <p className="font-bold text-[14px]">{t.name}</p>
             <p className="text-[11px]" style={{ color: '#6f7974' }} dir="ltr">{t.phone || ''}</p>
+            {apptOf.get(t.id) && (
+              <p className="text-[12px] font-bold mt-1" style={{ color: '#176b52' }}>
+                الموعد: {apptOf.get(t.id)}
+              </p>
+            )}
             {t.notes && <p className="text-[12px] mt-1" style={{ color: '#6f7974' }}>{t.notes}</p>}
             <div className="mt-2"><TrialReportForm studentId={t.id} name={t.name} /></div>
           </div>
