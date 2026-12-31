@@ -45,10 +45,13 @@ export async function copyDatedSchedule(sb: SupabaseClient, fromMonth: string, t
     const key = `${e.student_id || ''}|${e.teacher_id || ''}|${String(e.start_time || '').slice(0, 5)}|${newDate}`
     if (seen.has(key)) continue
     seen.add(key)
+    // يوم الأسبوع بيتحسب من التاريخ الجديد نفسه — مش بننقل يوم الصف القديم،
+    // لأن الشهر الجديد بيبدأ في يوم مختلف فالنقل بيخلّي «الثلاثاء» ملزوق في تاريخ جمعة.
+    const newDow = new Date(`${newDate}T12:00:00Z`).getUTCDay()
     rows.push({
       student_id: e.student_id,
       teacher_id: e.teacher_id,
-      day_of_week: e.day_of_week,
+      day_of_week: newDow,
       start_time: e.start_time,
       duration_minutes: e.duration_minutes,
       session_date: newDate,
