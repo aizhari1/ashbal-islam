@@ -60,16 +60,23 @@ export function CopyMonthButton() {
             const fd = new FormData()
             fd.set('from_month', from)
             fd.set('to_month', to)
-            const r = await copyScheduleMonth(fd)
+            const r: any = await copyScheduleMonth(fd)
             if (r?.error) setMsg('فشل: ' + r.error)
-            else setMsg(r?.message || 'تم النسخ ✓')
+            else if (!r?.inserted)
+              setMsg(
+                `مفيش مواعيد ليها تاريخ محدد في ${fromLabel} — مفيش حاجة اتنسخت. الجدول الأسبوعي الثابت بيغطي ${toLabel} لوحده.`
+              )
+            else setMsg(r?.message || `اتنسخ ${r.inserted} موعد ✓`)
           })
         }}
       >
         {pending ? 'جاري النسخ...' : `نسخ جدول ${fromLabel} إلى ${toLabel}`}
       </button>
       {msg && (
-        <p className="text-[12px] mt-2 font-semibold" style={{ color: msg.startsWith('فشل') ? '#ba1a1a' : '#176b52' }}>
+        <p
+          className="text-[12px] mt-2 font-semibold"
+          style={{ color: msg.startsWith('فشل') ? '#ba1a1a' : msg.includes('مفيش') ? '#8a5a12' : '#176b52' }}
+        >
           {msg}
         </p>
       )}

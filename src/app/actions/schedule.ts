@@ -235,9 +235,14 @@ export async function copyScheduleMonth(formData?: FormData) {
 
   revalidatePath('/admin/fixed-schedule')
   revalidatePath('/admin/today')
+  // صفر منسوخ ≠ نجاح: الشهر السابق مفيهوش ولا موعد بتاريخ محدد
   return {
     success: true,
-    message: `اتنسخ ${toInsert.length} موعد من ${fromMonth} إلى ${toMonth}`,
+    inserted: toInsert.length,
+    message:
+      toInsert.length > 0
+        ? `اتنسخ ${toInsert.length} موعد من ${fromMonth} إلى ${toMonth}`
+        : `مفيش ولا موعد بتاريخ محدد في ${fromMonth} — فمفيش حاجة اتنسخت.`,
   }
 }
 
