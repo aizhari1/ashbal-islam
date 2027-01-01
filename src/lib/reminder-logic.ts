@@ -20,6 +20,8 @@ export type LastPay = {
   day: string
   months: number
   residual: number
+  /** true لما الدفعة مسجّلة إنها سدّدت بالكامل (due_after = 0 صراحةً، مش قيمة فاضية) */
+  settled?: boolean
 }
 
 export type ReminderRow = {

@@ -51,10 +51,12 @@ export function buildLastPay(
   for (const p of sorted) {
     if (!p.student_id || !p.payment_date) continue
     if (lastPay[p.student_id]) continue
+    const dueAfter = p.due_after === null || p.due_after === undefined ? null : Number(p.due_after)
     lastPay[p.student_id] = {
       day: String(p.payment_date).slice(0, 10),
       months: Math.max(1, Math.floor(Number(p.prepaid_months) || 1)),
-      residual: Number(p.due_after) > 0 ? Number(p.due_after) : 0,
+      residual: dueAfter && dueAfter > 0 ? dueAfter : 0,
+      settled: dueAfter !== null && dueAfter <= 0,
     }
   }
   return lastPay
@@ -205,7 +207,14 @@ export async function computeAndSyncDues(
     if (stored <= 0 || listed.has(s.id) || prepaidIds.has(s.id)) continue
     const lp = lastPay[s.id]
     const lastSession = String(s.last_session_date || '').slice(0, 10)
-    if (lp && Number(lp.residual || 0) <= 0 && lastSession && lp.day >= lastSession) continue
+    /**
+     * آخر دفعة سدّدت بالكامل (due_after = 0) → الرقم المخزّن بقى قديم ومينفعش يرجّع
+     * الطالب للقايمة. بعد السداد المستحق بيتحسب من المحرّك بس (حضور + باقات مكتملة)،
+     * واللي بيدفع جزئي (residual > 0) بيفضل ظاهر بمتبقّيه.
+     * بنشترط إن due_after مسجّل صفر صراحةً — القيمة الفاضية مش دليل على السداد.
+     */
+    if (lp && lp.settled) continue
+    if (lp && lastSession && lp.day >= lastSession) continue
     dueList.push({
       id: s.id,
       code: s.code,
