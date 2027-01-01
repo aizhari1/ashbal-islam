@@ -105,9 +105,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'سعر الحصة للمعلم غير صالح' }, { status: 400 })
     }
 
+    /**
+     * المستحق اليدوي بيتكتب بس لما الفورم يبعته صريح (يعني المستخدم عدّل الخانة).
+     * مفيش fallback على amount_due — ده اللي كان بيحوّل الرصيد القديم لمستحق يدوي دائم
+     * كل مرة حد يحفظ الفورم من غير ما يلمس الخانة.
+     */
     let newManual: number | null = null
-    const manualSrc = body.manual_due !== undefined ? body.manual_due : body.amount_due
-    if (manualSrc !== undefined && String(manualSrc).trim() !== '') {
+    const manualSrc = body.manual_due
+    if (manualSrc !== undefined && manualSrc !== null && String(manualSrc).trim() !== '') {
       newManual = Math.max(0, Math.round((Number(manualSrc) || 0) * 100) / 100)
     }
 

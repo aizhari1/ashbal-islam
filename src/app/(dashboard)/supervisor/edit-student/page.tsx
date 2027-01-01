@@ -6,15 +6,21 @@ import { StudentPicker } from './StudentPicker'
 import { EditStudentForm } from './EditStudentForm'
 import { loadStudentExtraCosts } from './actions'
 import { serviceClient } from '@/lib/supabase/service'
+import { computeAndSyncDues } from '@/lib/dues-engine'
 
 export const dynamic = 'force-dynamic'
 
-async function loadManualDue(studentId: string): Promise<number> {
+/**
+ * الرقم اللي بيتعرض في خانة «مستحق مسجّل يدويًا» هو **المستحق المحسوب** من المحرك
+ * (مدفوعات + حضور + مستحق يدوي قديم)، مش amount_due المخزّن — عشان الصفحة ما تعرضش
+ * رصيد قديم من مزامنة فاتت وتكتبه من جديد لما تتحفظ.
+ */
+async function loadComputedDue(studentId: string): Promise<number> {
   try {
     const sb = serviceClient()
-    const { data, error } = await sb.from('students').select('manual_due').eq('id', studentId).maybeSingle()
-    if (error) return 0
-    return Math.max(0, Number((data as any)?.manual_due) || 0)
+    const { dueList } = await computeAndSyncDues(sb, { write: false })
+    const row = dueList.find((r) => r.id === studentId)
+    return row ? Math.max(0, Number(row.outstanding) || 0) : 0
   } catch {
     return 0
   }
@@ -61,7 +67,7 @@ export default async function SupervisorEditStudentPage({
 
   const selected = students?.find((s) => s.id === sp.id) || null
   const costs = selected ? await loadStudentExtraCosts(selected.id) : null
-  const manualDue = selected ? await loadManualDue(selected.id) : 0
+  const manualDue = selected ? await loadComputedDue(selected.id) : 0
   const selectedWithCosts = selected
     ? {
         ...selected,

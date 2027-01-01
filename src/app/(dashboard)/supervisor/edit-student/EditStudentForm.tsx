@@ -78,7 +78,9 @@ export function EditStudentForm({
       ? String(student.teacher_session_rate)
       : ''
   )
-  const [manualDue, setManualDue] = useState(String(student.manual_due ?? student.amount_due ?? 0))
+  const [manualDue, setManualDue] = useState(String(student.manual_due ?? 0))
+  // الخانة بتتبعت للسيرفر بس لو المستخدم عدّلها بإيده (أو غيّر الباقة وده تغيير صريح)
+  const [manualTouched, setManualTouched] = useState(false)
   const [adsFee, setAdsFee] = useState(String(student.ads_fee ?? 0))
   const [supervisionFee, setSupervisionFee] = useState(String(student.supervision_fee ?? 0))
   const [otherFee, setOtherFee] = useState(String(student.other_fee ?? 0))
@@ -96,6 +98,7 @@ export function EditStudentForm({
     setSessionDuration(String(p.duration_minutes || 30))
     setPricePerSession(String(perSession(p)))
     setManualDue(String(Number(p.price) || 0))
+    setManualTouched(true)
   }
 
   const profitPreview = useMemo(() => {
@@ -131,7 +134,7 @@ export function EditStudentForm({
           session_duration: sessionDuration,
           price_per_session: pricePerSession,
           teacher_session_rate: teacherRate,
-          manual_due: manualDue,
+          ...(manualTouched ? { manual_due: manualDue } : {}),
           last_session_num: String(fd.get('last_session_num') || ''),
           orig_last_session_num: String(fd.get('orig_last_session_num') || ''),
           ads_fee: adsFee,
@@ -297,19 +300,23 @@ export function EditStudentForm({
             style={inputStyle}
           />
         </Field>
-        <Field label="مستحق مسجّل يدويًا (ج)">
+        <Field label="المستحق (ج)">
           <input
             type="number"
             min={0}
             step="0.01"
             inputMode="decimal"
             value={manualDue}
-            onChange={(e) => setManualDue(e.target.value)}
+            onChange={(e) => {
+              setManualDue(e.target.value)
+              setManualTouched(true)
+            }}
             className={inputCls}
             style={inputStyle}
           />
           <p className="text-[10px] mt-1" style={{ color: '#6f7974' }}>
-            بيتسجل لوحده ومبيتمسحش بالمزامنة. الإجمالي الظاهر: {Number(student.amount_due ?? 0)} ج
+            الرقم ده محسوب من المدفوعات والحضور. لو سيبته زي ما هو مش هيتكتب أي حاجة. لو عدّلته بإيدك
+            بيتسجل «مستحق يدوي» ويثبت لحد ما تتسجل دفعة.
           </p>
         </Field>
       </div>
