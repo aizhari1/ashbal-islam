@@ -126,8 +126,11 @@ export async function applyPayment(supabase: SupabaseClient, input: ApplyPayment
             .from('students')
             .update({ amount_due: 0, prepaid_until: prepaidUntil })
             .eq('id', input.student_id)
-          await clearManualDue(supabase, input.student_id)
         }
+        // الدفعة بتسدد المستحق اليدوي كمان — مش بس amount_due.
+        // الـRPC (004) بيكتب amount_due ومش بيعرف عمود manual_due (اتضاف في 011)،
+        // فمن غير السطر ده الطالب اللي دفع بيفضل ظاهر في «اللي عليهم فلوس» للأبد.
+        await clearManualDue(supabase, input.student_id)
         return {
           success: true,
           payment_id: paymentId,
