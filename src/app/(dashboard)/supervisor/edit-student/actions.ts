@@ -4,6 +4,7 @@ import { requireStaff } from '@/lib/auth-guards'
 import { revalidatePath } from 'next/cache'
 import { serviceClient } from '@/lib/supabase/service'
 import { packageSize, validateSessionWithinPackage } from '@/lib/dues'
+import { moneyFieldsInFormData, MONEY_WRITE_DENIED } from '@/lib/money-fields'
 
 function revalidateAll() {
   for (const p of [
@@ -46,6 +47,12 @@ export async function supervisorEditStudent(formData: FormData) {
   const staff = await requireStaff()
   if (!staff.ok) return { error: staff.error || 'غير مصرح' }
   const user = { id: staff.userId! }
+
+  // نفس قاعدة الصلاحيات: الإشراف ممنوع يكتب أي حقل مالي
+  const moneyFields = moneyFieldsInFormData(formData)
+  if (staff.role !== 'admin' && moneyFields.length > 0) {
+    return { error: MONEY_WRITE_DENIED, denied_fields: moneyFields }
+  }
 
   const studentId = String(formData.get('student_id') || '')
   if (!studentId) return { error: 'اختر طالب' }

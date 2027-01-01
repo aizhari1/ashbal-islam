@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { serviceClient } from '@/lib/supabase/service'
 import { packageSize, validateSessionWithinPackage } from '@/lib/dues'
+import { moneyFieldsSent, MONEY_WRITE_DENIED } from '@/lib/money-fields'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,6 +32,19 @@ export async function POST(req: NextRequest) {
     if (!staff) return NextResponse.json({ error: 'غير مصرح — سجّل دخول كإدارة أو إشراف' }, { status: 401 })
 
     const body = await req.json().catch(() => ({}))
+
+    /**
+     * قاعدة الصلاحيات: حقول الفلوس للإدارة بس.
+     * بنرفض الطلب على السيرفر لو الإشراف بعت أي حقل مالي — حتى لو الشاشة مخبياه.
+     */
+    const moneyFields = moneyFieldsSent(body)
+    if (staff.role !== 'admin' && moneyFields.length > 0) {
+      return NextResponse.json(
+        { error: MONEY_WRITE_DENIED, denied_fields: moneyFields },
+        { status: 403 }
+      )
+    }
+
     const studentId = String(body.student_id || '')
     if (!studentId) return NextResponse.json({ error: 'اختر طالب' }, { status: 400 })
 

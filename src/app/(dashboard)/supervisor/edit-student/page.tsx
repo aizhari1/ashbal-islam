@@ -38,6 +38,9 @@ export default async function SupervisorEditStudentPage({
   } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
+  const { data: myProfile } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
+  const isAdmin = String(myProfile?.role || '') === 'admin'
+
   const STUDENT_COLS =
     'id, code, name, phone, monthly_sessions, session_duration, last_session_num, amount_due, price_per_session, teacher_id, status, join_date, created_at'
   const loadStudents = async () => {
@@ -103,7 +106,7 @@ export default async function SupervisorEditStudentPage({
             تعديل بيانات طالب
           </h1>
           <p className="text-[11px]" style={{ color: '#6f7974' }}>
-            باقة · أسعار · مصاريف · عدّاد · ربح تقريبي
+            {isAdmin ? 'باقة · أسعار · مصاريف · عدّاد · ربح تقريبي' : 'بيانات الطالب · الباقة · العدّاد'}
           </p>
         </div>
       </header>
@@ -119,6 +122,7 @@ export default async function SupervisorEditStudentPage({
             student={selectedWithCosts as any}
             teachers={teacherOptions}
             packages={(packages as any) || []}
+            canEditMoney={isAdmin}
           />
         ) : (
           <p className="card p-4 text-center text-[13px]" style={{ color: '#6f7974' }}>

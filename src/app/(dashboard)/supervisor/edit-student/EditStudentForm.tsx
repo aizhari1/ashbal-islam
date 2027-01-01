@@ -59,10 +59,13 @@ export function EditStudentForm({
   student,
   teachers,
   packages = [],
+  canEditMoney = false,
 }: {
   student: Student
   teachers: Teacher[]
   packages?: Pkg[]
+  /** الإدارة بس اللي بتشوف وتكتب حقول الفلوس (مستحق · أسعار · مصاريف) */
+  canEditMoney?: boolean
 }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
@@ -132,14 +135,18 @@ export function EditStudentForm({
           package_id: packageId,
           monthly_sessions: monthlySessions,
           session_duration: sessionDuration,
-          price_per_session: pricePerSession,
-          teacher_session_rate: teacherRate,
-          ...(manualTouched ? { manual_due: manualDue } : {}),
+          ...(canEditMoney
+            ? {
+                price_per_session: pricePerSession,
+                teacher_session_rate: teacherRate,
+                ...(manualTouched ? { manual_due: manualDue } : {}),
+              }
+            : {}),
           last_session_num: String(fd.get('last_session_num') || ''),
           orig_last_session_num: String(fd.get('orig_last_session_num') || ''),
-          ads_fee: adsFee,
-          supervision_fee: supervisionFee,
-          other_fee: otherFee,
+          ...(canEditMoney
+            ? { ads_fee: adsFee, supervision_fee: supervisionFee, other_fee: otherFee }
+            : {}),
         }
         const res = await fetch('/api/admin/edit-student', {
           method: 'POST',
@@ -274,6 +281,8 @@ export function EditStudentForm({
         </p>
       </Field>
 
+      {canEditMoney && (
+        <>
       <div className="grid grid-cols-2 gap-2.5">
         <Field label="سعر الحصة على ولي الأمر (ج)">
           <input
@@ -386,6 +395,8 @@ export function EditStudentForm({
           </p>
         </div>
       </div>
+        </>
+      )}
 
       <button
         type="submit"
