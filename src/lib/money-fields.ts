@@ -30,3 +30,16 @@ export function moneyFieldsInFormData(fd: FormData): StudentMoneyField[] {
 
 export const MONEY_WRITE_DENIED =
   'الإشراف مش مسموح له بتعديل بيانات الفلوس (المستحق · أسعار الحصص · المصاريف). التعديل ده للإدارة بس.'
+
+/**
+ * القرار النهائي: هل الدور ده مسموح له يكتب حقول مالية؟
+ * الإدارة بس. أي دور تاني (إشراف أو غيره) بيترفض لو الطلب فيه أي حقل مالي.
+ */
+export function canWriteMoney(
+  role: string | null | undefined,
+  body: Record<string, unknown>
+): { allowed: boolean; deniedFields: StudentMoneyField[] } {
+  const deniedFields = moneyFieldsSent(body)
+  if (String(role || '') === 'admin') return { allowed: true, deniedFields: [] }
+  return { allowed: deniedFields.length === 0, deniedFields }
+}

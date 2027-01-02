@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { serviceClient } from '@/lib/supabase/service'
 import { packageSize, validateSessionWithinPackage } from '@/lib/dues'
-import { moneyFieldsSent, MONEY_WRITE_DENIED } from '@/lib/money-fields'
+import { canWriteMoney, MONEY_WRITE_DENIED } from '@/lib/money-fields'
 
 export const dynamic = 'force-dynamic'
 
@@ -37,10 +37,10 @@ export async function POST(req: NextRequest) {
      * قاعدة الصلاحيات: حقول الفلوس للإدارة بس.
      * بنرفض الطلب على السيرفر لو الإشراف بعت أي حقل مالي — حتى لو الشاشة مخبياه.
      */
-    const moneyFields = moneyFieldsSent(body)
-    if (staff.role !== 'admin' && moneyFields.length > 0) {
+    const money = canWriteMoney(staff.role, body)
+    if (!money.allowed) {
       return NextResponse.json(
-        { error: MONEY_WRITE_DENIED, denied_fields: moneyFields },
+        { error: MONEY_WRITE_DENIED, denied_fields: money.deniedFields },
         { status: 403 }
       )
     }
